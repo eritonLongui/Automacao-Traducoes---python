@@ -130,8 +130,8 @@ def salvar_saida_nao_formatada(
 
     base_dir = Path(__file__).resolve().parent
     for nome_bat in (
-        "executar retraduzir_erros_de_formatacao.bat",
-        "executar finalizar_fluxo_completo.bat",
+        "00 retraduzir_erros_de_formatacao.bat",
+        "00 finalizar_fluxo_completo.bat",
     ):
         bat_path = base_dir / nome_bat
         if bat_path.exists():

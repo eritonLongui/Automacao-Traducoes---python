@@ -16,8 +16,8 @@ if errorlevel 1 (
 )
 
 :: Oculta novamente os dois executaveis de recuperacao de erro
-if exist "executar retraduzir_erros_de_formatacao.bat" attrib +h "executar retraduzir_erros_de_formatacao.bat"
-if exist "executar finalizar_fluxo_completo.bat" attrib +h "executar finalizar_fluxo_completo.bat"
+if exist "00 retraduzir_erros_de_formatacao.bat" attrib +h "00 retraduzir_erros_de_formatacao.bat"
+if exist "00 finalizar_fluxo_completo.bat" attrib +h "00 finalizar_fluxo_completo.bat"
 
 echo.
 echo ===================================
