@@ -1,6 +1,7 @@
 import argparse
 import json
 import shutil
+import subprocess
 import re
 import pythoncom
 from pathlib import Path
@@ -126,6 +127,10 @@ def salvar_saida_nao_formatada(
     if out_fallback.exists():
         out_fallback.unlink()
     shutil.copy2(arquivo_origem, out_fallback)
+
+    bat_retraducao = Path(__file__).resolve().parent / "executar retraduzir_erros_de_formatacao.bat"
+    if bat_retraducao.exists():
+        subprocess.run(["attrib", "-h", str(bat_retraducao)], check=False)
 
 
 def processar_arquivo(

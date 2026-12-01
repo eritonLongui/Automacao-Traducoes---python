@@ -58,6 +58,10 @@ for %%f in (*.*) do (
     )
 )
 
+:: Oculta o fluxo de retraducao de erros de formatacao e seu executavel
+if exist "retraduzir_erros_de_formatacao.py" attrib +h "retraduzir_erros_de_formatacao.py"
+if exist "executar retraduzir_erros_de_formatacao.bat" attrib +h "executar retraduzir_erros_de_formatacao.bat"
+
 echo.
 echo ===================================
 echo Configuracao concluida com sucesso!

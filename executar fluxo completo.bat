@@ -48,15 +48,6 @@ if errorlevel 1 (
 )
 
 echo.
-echo ======================================
-echo Limpando a pasta de entrada...
-echo ======================================
-for /d %%p in ("entrada\*") do rmdir /s /q "%%p"
-for %%f in ("entrada\*") do (
-    if /i not "%%~nxf"==".gitkeep" del /q "%%f"
-)
-
-echo.
 echo =======================================================
 echo Atualizando data das certidoes para a data atual...
 echo =======================================================
