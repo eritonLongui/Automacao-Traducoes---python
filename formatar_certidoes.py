@@ -128,9 +128,14 @@ def salvar_saida_nao_formatada(
         out_fallback.unlink()
     shutil.copy2(arquivo_origem, out_fallback)
 
-    bat_retraducao = Path(__file__).resolve().parent / "executar retraduzir_erros_de_formatacao.bat"
-    if bat_retraducao.exists():
-        subprocess.run(["attrib", "-h", str(bat_retraducao)], check=False)
+    base_dir = Path(__file__).resolve().parent
+    for nome_bat in (
+        "executar retraduzir_erros_de_formatacao.bat",
+        "executar finalizar_fluxo_completo.bat",
+    ):
+        bat_path = base_dir / nome_bat
+        if bat_path.exists():
+            subprocess.run(["attrib", "-h", str(bat_path)], check=False)
 
 
 def processar_arquivo(

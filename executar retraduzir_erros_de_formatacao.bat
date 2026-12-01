@@ -15,8 +15,9 @@ if errorlevel 1 (
     exit /b 1
 )
 
-:: Oculta novamente o executavel de retraducao
+:: Oculta novamente os dois executaveis de recuperacao de erro
 if exist "executar retraduzir_erros_de_formatacao.bat" attrib +h "executar retraduzir_erros_de_formatacao.bat"
+if exist "executar finalizar_fluxo_completo.bat" attrib +h "executar finalizar_fluxo_completo.bat"
 
 echo.
 echo ===================================
