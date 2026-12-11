@@ -1,6 +1,4 @@
-import os
 import shutil
-import sys
 from pathlib import Path
 
 try:
@@ -59,7 +57,11 @@ def verificar_e_aguardar_word() -> bool:
         print("Pressione ENTER após fechar para tentar novamente,")
         print("ou digite 'c' / 'cancelar' para interromper o fluxo.")
 
-        resposta = input("\nOpção [ENTER para continuar / 'c' para cancelar]: ").strip().lower()
+        resposta = (
+            input("\nOpção [ENTER para continuar / 'c' para cancelar]: ")
+            .strip()
+            .lower()
+        )
         if resposta in {"c", "cancelar"}:
             print("\nOperação cancelada pelo usuário.")
             return False
@@ -93,7 +95,9 @@ def pausar_revisao():
         for pasta in pastas_saida:
             destino = PAUSADO_DIR / pasta.name
             if destino.exists():
-                print(f"  [AVISO] A pasta '{pasta.name}' já existia em 'pausado'. Atualizando...")
+                print(
+                    f"  [AVISO] A pasta '{pasta.name}' já existia em 'pausado'. Atualizando..."
+                )
                 shutil.rmtree(destino)
             shutil.move(str(pasta), str(destino))
             print(f"  -> Movido: {pasta.name}")
@@ -105,13 +109,17 @@ def pausar_revisao():
     # CENÁRIO 2: Saída está vazia de pastas -> Restaurar de pausado para saída
     if pastas_pausado:
         SAIDA_DIR.mkdir(parents=True, exist_ok=True)
-        print(f"\n[RETOMAR] Pasta 'saida' está livre e há {len(pastas_pausado)} pasta(s) em 'pausado'.")
+        print(
+            f"\n[RETOMAR] Pasta 'saida' está livre e há {len(pastas_pausado)} pasta(s) em 'pausado'."
+        )
         print(f"Movendo de volta para '{SAIDA_DIR.name}'...\n")
 
         for pasta in pastas_pausado:
             destino = SAIDA_DIR / pasta.name
             if destino.exists():
-                print(f"  [AVISO] A pasta '{pasta.name}' já existia em 'saida'. Atualizando...")
+                print(
+                    f"  [AVISO] A pasta '{pasta.name}' já existia em 'saida'. Atualizando..."
+                )
                 shutil.rmtree(destino)
             shutil.move(str(pasta), str(destino))
             print(f"  <- Restaurado: {pasta.name}")
@@ -121,13 +129,17 @@ def pausar_revisao():
             shutil.rmtree(PAUSADO_DIR)
             print(f"\nPasta '{PAUSADO_DIR.name}' excluída com sucesso.")
         except Exception as e:
-            print(f"\n[AVISO] Não foi possível remover a pasta '{PAUSADO_DIR.name}': {e}")
+            print(
+                f"\n[AVISO] Não foi possível remover a pasta '{PAUSADO_DIR.name}': {e}"
+            )
 
         print("\nRevisão retomada com sucesso!")
         return
 
     # CENÁRIO 3: Nem saída nem pausado contêm pastas
-    print("\n[INFO] Nenhuma pasta de família encontrada nem em 'saida' nem em 'pausado'.")
+    print(
+        "\n[INFO] Nenhuma pasta de família encontrada nem em 'saida' nem em 'pausado'."
+    )
     print("Nada para mover.")
 
 

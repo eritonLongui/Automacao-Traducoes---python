@@ -28,7 +28,8 @@ def finalizar_fluxo_completo() -> None:
 
     for pasta_familia in pastas_familias:
         arquivos_erro = [
-            item for item in pasta_familia.iterdir()
+            item
+            for item in pasta_familia.iterdir()
             if possui_sufixo_sem_formatacao(item)
         ]
 
@@ -54,7 +55,9 @@ def finalizar_fluxo_completo() -> None:
     if total_arquivos == 0:
         print("Nenhum arquivo com sufixo '_sem_formatacao' encontrado em 'saida'.")
     else:
-        print(f"Concluído! {total_arquivos} arquivo(s) de {total_familias} família(s) renomeado(s) em 'saida'.")
+        print(
+            f"Concluído! {total_arquivos} arquivo(s) de {total_familias} família(s) renomeado(s) em 'saida'."
+        )
     print("=" * 60)
 
 

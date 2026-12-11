@@ -13,7 +13,7 @@ DATE_PATTERN = re.compile(
     r"(Poich[eé] non risulta nient[’\x27]altro nel documento da me tradotto, ho redatto il presente Strumento Pubblico di Traduzione nella citt[aà] di Porto Alegre, il\s+)"
     r"(\d{2}/\d{2}/\d{4})"
     r"(\.)",
-    flags=re.IGNORECASE
+    flags=re.IGNORECASE,
 )
 
 
@@ -38,6 +38,7 @@ def replace_final_date(doc, new_date: str = None) -> bool:
             return True
     return False
 
+
 def capitalizar_primeira(texto: str) -> str:
     """Ex.: 'certifica' -> 'Certifica'"""
     texto = texto or ""
@@ -61,7 +62,7 @@ def _formatar_ocorrencias(
     match_case=False,
     whole_word=False,
     corpo_range=None,
-    ) -> int:
+) -> int:
     """
     Localiza ocorrências de `busca` aceitando qualquer capitalização
     e força o texto de saída exatamente como informado.
@@ -74,7 +75,7 @@ def _formatar_ocorrencias(
     total = 0
     rng = corpo_range.Duplicate if corpo_range else doc.Content.Duplicate
     find = rng.Find
-    
+
     search_end = rng.End
 
     find.ClearFormatting()
@@ -87,7 +88,7 @@ def _formatar_ocorrencias(
     while find.Execute():
         if rng.Start >= search_end:
             break
-            
+
         rng.Text = texto_saida
 
         if bold is not None:
@@ -102,7 +103,9 @@ def _formatar_ocorrencias(
     return total
 
 
-def _coletar_ocorrencias(doc, busca: str, match_case=False, whole_word=False, corpo_range=None):
+def _coletar_ocorrencias(
+    doc, busca: str, match_case=False, whole_word=False, corpo_range=None
+):
     """
     Coleta posições (Start, End) de todas as ocorrências encontradas.
     Usado apenas para a regra especial de Anottazione/Anottazioni.
@@ -114,7 +117,7 @@ def _coletar_ocorrencias(doc, busca: str, match_case=False, whole_word=False, co
 
     rng = corpo_range.Duplicate if corpo_range else doc.Content.Duplicate
     find = rng.Find
-    
+
     search_end = rng.End
 
     find.ClearFormatting()
@@ -143,7 +146,9 @@ def _aplicar_anottazione(doc, corpo_range=None):
 
     for termo in ("Anottazione", "Anottazioni"):
         ocorrencias.extend(
-            _coletar_ocorrencias(doc, termo, match_case=False, whole_word=True, corpo_range=corpo_range)
+            _coletar_ocorrencias(
+                doc, termo, match_case=False, whole_word=True, corpo_range=corpo_range
+            )
         )
 
     if not ocorrencias:
@@ -171,12 +176,12 @@ def _aplicar_anottazione(doc, corpo_range=None):
         for idx, (inicio, fim) in enumerate(reversed(grupo)):
             rng = doc.Range(inicio, fim)
             rng.Text = rng.Text.lower()
-            rng.Font.Bold = (idx == 0)  # somente a última do grupo fica em negrito
+            rng.Font.Bold = idx == 0  # somente a última do grupo fica em negrito
 
 
 def _normalizar_lista_nomes(nomes_registrado):
     if not nomes_registrado:
-        return []   
+        return []
 
     if isinstance(nomes_registrado, str):
         lista = [nomes_registrado]
@@ -184,6 +189,7 @@ def _normalizar_lista_nomes(nomes_registrado):
         lista = nomes_registrado
 
     return [str(n).strip() for n in lista if n and str(n).strip()]
+
 
 def _aplicar_nome_registrado(doc, nomes_registrado, corpo_range=None):
     """
@@ -242,49 +248,49 @@ def aplicar_formatacoes_gerais(doc, nomes_registrado=None, corpo_range=None) -> 
     try:
         # Casos específicos: ajuste de caixa dentro da frase
         _formatar_ocorrencias(
-        doc,
-        "dell'ufficio dello stato civile",
-        "dell'Ufficio dello Stato Civile",
-        bold=False,
-        match_case=False,
-        whole_word=False,
-        corpo_range=corpo_range,
+            doc,
+            "dell'ufficio dello stato civile",
+            "dell'Ufficio dello Stato Civile",
+            bold=False,
+            match_case=False,
+            whole_word=False,
+            corpo_range=corpo_range,
         )
         _formatar_ocorrencias(
-        doc,
-        "all'ufficio di stato civile",
-        "all'Ufficio di Stato Civile",
-        bold=False,
-        match_case=False,
-        whole_word=False,
-        corpo_range=corpo_range,
+            doc,
+            "all'ufficio di stato civile",
+            "all'Ufficio di Stato Civile",
+            bold=False,
+            match_case=False,
+            whole_word=False,
+            corpo_range=corpo_range,
         )
         _formatar_ocorrencias(
-        doc,
-        "annotazione del cpf",
-        "Annotazione del CPF",
-        bold=False,
-        match_case=False,
-        whole_word=False,
-        corpo_range=corpo_range,
+            doc,
+            "annotazione del cpf",
+            "Annotazione del CPF",
+            bold=False,
+            match_case=False,
+            whole_word=False,
+            corpo_range=corpo_range,
         )
         _formatar_ocorrencias(
-        doc,
-        "[a tergo riprende]",
-        "[A tergo riprende]",
-        bold=True,
-        match_case=False,
-        whole_word=False,
-        corpo_range=corpo_range,
+            doc,
+            "[a tergo riprende]",
+            "[A tergo riprende]",
+            bold=True,
+            match_case=False,
+            whole_word=False,
+            corpo_range=corpo_range,
         )
         _formatar_ocorrencias(
-        doc,
-        "codice civile",
-        "Codice civile",
-        bold=False,
-        match_case=False,
-        whole_word=False,
-        corpo_range=corpo_range,
+            doc,
+            "codice civile",
+            "Codice civile",
+            bold=False,
+            match_case=False,
+            whole_word=False,
+            corpo_range=corpo_range,
         )
 
         # Frases que deve ficar sempre minúscula
@@ -382,7 +388,7 @@ def aplicar_formatacoes_gerais(doc, nomes_registrado=None, corpo_range=None) -> 
             "brasiliana",
             "il contraente",
             "la contraente",
-            "matricola", # confirmar como vai ficar
+            "matricola",  # confirmar como vai ficar
         ):
             _formatar_ocorrencias(
                 doc,
@@ -396,21 +402,21 @@ def aplicar_formatacoes_gerais(doc, nomes_registrado=None, corpo_range=None) -> 
 
         # corrigindo casos específicos alterados pela regra acima
         for termo in (
-                    "dello sposo",
-                    "della sposa",
-                    "della contraente",
-                    "fatto",
-                    "rettificare"
-                ):
-                    _formatar_ocorrencias(
-                        doc,
-                        termo,
-                        termo,
-                        bold=False,
-                        match_case=False,
-                        whole_word=False,
-                        corpo_range=corpo_range,
-                    )
+            "dello sposo",
+            "della sposa",
+            "della contraente",
+            "fatto",
+            "rettificare",
+        ):
+            _formatar_ocorrencias(
+                doc,
+                termo,
+                termo,
+                bold=False,
+                match_case=False,
+                whole_word=False,
+                corpo_range=corpo_range,
+            )
 
         # # Palavras que devem ficar com inicial maiúscula e em negrito
         # for termo in ("",):
@@ -587,7 +593,7 @@ def aplicar_segmento(doc, segmento: Dict[str, Any]) -> None:
     role = segmento["role"]
     style = ROLE_STYLES.get(role)
 
-    if not style: # regras fora do ROLE_STYLES
+    if not style:  # regras fora do ROLE_STYLES
         return
 
     paragraph_id = int(segmento["paragraph"])

@@ -17,7 +17,6 @@ ROLE_STYLES = {
     "spouse_name": {"bold": True, "uppercase": True},
     "maiden_name": {"bold": True, "uppercase": True},
     "married_name": {"bold": True, "uppercase": True},
-
     "father_name": {"bold": False, "uppercase": True},
     "mother_name": {"bold": False, "uppercase": True},
     "grandparent_name": {"bold": False, "uppercase": True},
@@ -25,24 +24,19 @@ ROLE_STYLES = {
     "mother_in_law": {"bold": False, "uppercase": True},
     "grandparent_spouse_name": {"bold": False, "uppercase": True},
     "parent_declarant": {"bold": False, "uppercase": True},
-
     "birth_date": {"bold": True, "uppercase": False},
     "marriage_date": {"bold": True, "uppercase": False},
     "death_date": {"bold": True, "uppercase": False},
-
     "birth_place": {"bold": True, "uppercase": False},
     "marriage_place": {"bold": True, "uppercase": False},
     "death_place": {"bold": True, "uppercase": False},
-
     "marriage_registration_date": {"bold": True, "uppercase": False},
     "marriage_registration_place": {"bold": True, "uppercase": False},
-
     "annotation_title": {"bold": True, "uppercase": False},
     "annotation_subject": {"bold": True, "uppercase": False},
     "rectification_title": {"bold": True, "uppercase": False},
     "rectification_old_name": {"bold": False, "uppercase": True},
     "rectification_new_name": {"bold": True, "uppercase": True},
-
     "witness": {"bold": False, "uppercase": False, "capitalize_each_word": True},
     "officials": {"bold": False, "uppercase": False, "capitalize_each_word": True},
     "employees": {"bold": False, "uppercase": False, "capitalize_each_word": True},

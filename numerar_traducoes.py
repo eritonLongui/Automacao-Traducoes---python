@@ -22,7 +22,7 @@ import sys
 import unicodedata
 import time
 from collections import defaultdict
-from datetime import date, timedelta
+from datetime import date
 from pathlib import Path
 from typing import Optional
 
@@ -87,12 +87,19 @@ class BaseSheetClient:
     def ensure_row_exists(self, row_number: int) -> None:
         raise NotImplementedError
 
-    def update_row_values(self, row_number: int, start_column: str, values: list[str]) -> None:
+    def update_row_values(
+        self, row_number: int, start_column: str, values: list[str]
+    ) -> None:
         raise NotImplementedError
 
 
 class GSpreadSheetClient(BaseSheetClient):
-    def __init__(self, spreadsheet_id: str, worksheet_name: str, credentials_json: Optional[str] = None):
+    def __init__(
+        self,
+        spreadsheet_id: str,
+        worksheet_name: str,
+        credentials_json: Optional[str] = None,
+    ):
         try:
             import gspread  # type: ignore
         except Exception as exc:  # pragma: no cover - optional dependency
@@ -132,7 +139,9 @@ class GSpreadSheetClient(BaseSheetClient):
         if row_number > current_rows:
             self._worksheet.add_rows(row_number - current_rows)
 
-    def update_row_values(self, row_number: int, start_column: str, values: list[str]) -> None:
+    def update_row_values(
+        self, row_number: int, start_column: str, values: list[str]
+    ) -> None:
         end_column = chr(ord(start_column.upper()) + len(values) - 1)
         self.ensure_row_exists(row_number)
         self._worksheet.update(
@@ -370,7 +379,9 @@ class SheetIndex:
                 matches.append(row)
         return matches
 
-    def document_exists(self, family: str, document: str, registration_date: date) -> Optional[SheetRow]:
+    def document_exists(
+        self, family: str, document: str, registration_date: date
+    ) -> Optional[SheetRow]:
         normalized_family = _normalize(family)
         normalized_document = _normalize(document)
         normalized_date = registration_date.strftime("%d/%m/%Y")
@@ -428,7 +439,11 @@ class SheetIndex:
                     if self.translation_idx < len(row.values):
                         trans_num = str(row.values[self.translation_idx]).strip()
                     if not trans_num or trans_num.startswith("/"):
-                        folha_str = str(row.values[self.folha_idx]).strip() if self.folha_idx < len(row.values) else ""
+                        folha_str = (
+                            str(row.values[self.folha_idx]).strip()
+                            if self.folha_idx < len(row.values)
+                            else ""
+                        )
                         try:
                             folha_int = int(float(folha_str))
                             trans_num = build_translation_number(folha_int, parsed_date)
@@ -469,7 +484,9 @@ class SheetIndex:
 
         return (self.rows[-1].index + 1) if self.rows else 2
 
-    def build_row(self, family: str, document: str, registration_date: date, folha_number: int) -> list[str]:
+    def build_row(
+        self, family: str, document: str, registration_date: date, folha_number: int
+    ) -> list[str]:
         width = max(
             len(self.header),
             self.family_idx + 1,
@@ -512,9 +529,13 @@ def _normalize_footer_text(value: str) -> str:
     return text
 
 
-def update_word_document_footer(path: Path, translation_number: str, patterns: list[str]) -> int:
+def update_word_document_footer(
+    path: Path, translation_number: str, patterns: list[str]
+) -> int:
     if win32com is None:
-        raise DocumentError(f"pywin32 / win32com não está disponível: {_win32_import_error}")
+        raise DocumentError(
+            f"pywin32 / win32com não está disponível: {_win32_import_error}"
+        )
 
     word = None
     doc = None
@@ -568,7 +589,9 @@ def update_word_document_footer(path: Path, translation_number: str, patterns: l
                 pass
 
 
-def update_document(path: Path, translation_number: str, placeholders: list[str]) -> int:
+def update_document(
+    path: Path, translation_number: str, placeholders: list[str]
+) -> int:
     if path.suffix.lower() != ".docx":
         raise DocumentError(f"Extensão não suportada para este fluxo: {path.suffix}")
     return update_word_document_footer(path, translation_number, placeholders)
@@ -579,7 +602,9 @@ def update_document(path: Path, translation_number: str, placeholders: list[str]
 # =========================
 
 
-def load_sheet_client(spreadsheet_id: str, worksheet_name: str, credentials_json: Optional[str]) -> BaseSheetClient:
+def load_sheet_client(
+    spreadsheet_id: str, worksheet_name: str, credentials_json: Optional[str]
+) -> BaseSheetClient:
     spreadsheet_id = spreadsheet_id.strip()
     worksheet_name = worksheet_name.strip()
 
@@ -636,7 +661,9 @@ def process_documents(
             document_name = extract_document_name(doc_path)
             registration_date = resolve_registration_date(doc_path)
 
-            recent_match = index.find_recent_document(family, document_name, registration_date, max_days=12)
+            recent_match = index.find_recent_document(
+                family, document_name, registration_date, max_days=12
+            )
 
             if recent_match is not None:
                 _, prev_date, prev_translation_number = recent_match
@@ -648,14 +675,19 @@ def process_documents(
                     "Nenhum registro incluído na planilha.",
                     prev_date_str,
                 )
-                LOGGER.info("Atualizando rodapé com data anterior: tradução nº = %s", prev_translation_number)
+                LOGGER.info(
+                    "Atualizando rodapé com data anterior: tradução nº = %s",
+                    prev_translation_number,
+                )
 
                 if dry_run:
                     LOGGER.info("[dry-run] Não alterei o documento: %s", rel_path)
                     continue
 
                 try:
-                    changed = update_document(doc_path, prev_translation_number, placeholders)
+                    changed = update_document(
+                        doc_path, prev_translation_number, placeholders
+                    )
                     if changed == 0:
                         raise DocumentError(
                             "Nenhum padrão de tradução foi encontrado no rodapé. Verifique o texto do modelo."
@@ -672,7 +704,9 @@ def process_documents(
                 continue
 
             folha_number = index.next_folha_number()
-            translation_number = build_translation_number(folha_number, registration_date)
+            translation_number = build_translation_number(
+                folha_number, registration_date
+            )
             row_values = index.build_row(
                 family=family,
                 document=document_name,
@@ -684,10 +718,17 @@ def process_documents(
 
             LOGGER.info("")
             LOGGER.info("==== %s ====", document_name)
-            LOGGER.info("Registro concluído: linha = %s | tradução nº = %s", target_row, translation_number)
+            LOGGER.info(
+                "Registro concluído: linha = %s | tradução nº = %s",
+                target_row,
+                translation_number,
+            )
 
             if dry_run:
-                LOGGER.info("[dry-run] Não gravei a planilha nem alterei o documento: %s", rel_path)
+                LOGGER.info(
+                    "[dry-run] Não gravei a planilha nem alterei o documento: %s",
+                    rel_path,
+                )
                 continue
 
             sheet_altered = False
@@ -740,17 +781,18 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         default="|".join(DEFAULT_FOOTER_PLACEHOLDERS),
         help="Texto fixo do rodapé separado por |. Ex.: <<N_TRADUCAO>>|<<OUTRO>>",
     )
-    parser.add_argument("--dry-run", action="store_true", help="Não grava na planilha nem altera arquivos")
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Não grava na planilha nem altera arquivos",
+    )
     parser.add_argument("--log-level", default="INFO")
     return parser.parse_args(argv)
 
 
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv or sys.argv[1:])
-    logging.basicConfig(
-        level=logging.INFO,
-        format="%(message)s"
-    )
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
 
     base_dir = Path(args.base_dir).resolve()
     if not base_dir.exists():

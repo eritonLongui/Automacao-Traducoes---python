@@ -14,8 +14,8 @@ def sanitize_word_text(text: str) -> str:
     if text is None:
         return ""
     text = text.replace("\x07", "")  # end-of-cell marker / control residual
-    text = text.replace("\r", "")    # paragraph mark
-    text = text.replace("\x0b", " ")   # separador entre blocos
+    text = text.replace("\r", "")  # paragraph mark
+    text = text.replace("\x0b", " ")  # separador entre blocos
     text = WORD_CTRL_RE.sub("", text)
     return text
 
@@ -24,7 +24,7 @@ def texto_para_busca(text: str) -> str:
     """
     Normaliza o texto só para detecção de padrões estruturais.
     """
-    return sanitize_word_text(text).replace("\u00A0", " ").strip()
+    return sanitize_word_text(text).replace("\u00a0", " ").strip()
 
 
 def abrir_word():
@@ -58,9 +58,10 @@ def normalizar_texto_para_analise(text: str) -> str:
     if text is None:
         return ""
     text = sanitize_word_text(text)
-    text = text.replace("\u00A0", " ")
+    text = text.replace("\u00a0", " ")
     text = re.sub(r"\s+", " ", text)
     return text.strip()
+
 
 def extrair_paragrafos(doc) -> List[Dict[str, Any]]:
     paragrafos = []

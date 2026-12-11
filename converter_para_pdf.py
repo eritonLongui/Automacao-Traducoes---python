@@ -48,7 +48,9 @@ def relative_display_path(path: Path, base_dir: Path) -> str:
         return path.name
 
 
-def remover_pasta_com_retry(caminho: Path, retries: int = 5, delay: float = 0.5) -> None:
+def remover_pasta_com_retry(
+    caminho: Path, retries: int = 5, delay: float = 0.5
+) -> None:
     for i in range(retries):
         try:
             if caminho.exists():
@@ -60,7 +62,9 @@ def remover_pasta_com_retry(caminho: Path, retries: int = 5, delay: float = 0.5)
             time.sleep(delay)
 
 
-def renomear_pasta_com_retry(origem: Path, destino: Path, retries: int = 5, delay: float = 0.5) -> None:
+def renomear_pasta_com_retry(
+    origem: Path, destino: Path, retries: int = 5, delay: float = 0.5
+) -> None:
     for i in range(retries):
         try:
             origem.rename(destino)
@@ -86,7 +90,10 @@ def discover_documents(base_dir: Path) -> list[Path]:
             continue
         if path.name.startswith("~$"):
             continue
-        if any(part.endswith("_convertidos") or part.endswith("_traduzidas") for part in path.parts):
+        if any(
+            part.endswith("_convertidos") or part.endswith("_traduzidas")
+            for part in path.parts
+        ):
             continue
         if path.suffix.lower() in SUPPORTED_EXTENSIONS:
             docs.append(path)
@@ -148,7 +155,9 @@ def main() -> None:
     documents = discover_documents(BASE_DIR)
     if not documents:
         LOGGER.info("Nenhum arquivo .docx encontrado na pasta '%s'.", BASE_DIR)
-        LOGGER.info("(Os arquivos já foram convertidos para PDF ou a pasta está vazia).")
+        LOGGER.info(
+            "(Os arquivos já foram convertidos para PDF ou a pasta está vazia)."
+        )
         LOGGER.info("")
         return
 
@@ -160,7 +169,13 @@ def main() -> None:
     converters_erro = 0
 
     pasta_stats: dict[str, dict] = defaultdict(
-        lambda: {"total": 0, "sucessos": 0, "erros": 0, "caminho_orig": None, "caminho_dest": None}
+        lambda: {
+            "total": 0,
+            "sucessos": 0,
+            "erros": 0,
+            "caminho_orig": None,
+            "caminho_dest": None,
+        }
     )
 
     for docx_path in documents:
@@ -185,7 +200,9 @@ def main() -> None:
             try:
                 LOGGER.info("Convertendo: %s", rel_name)
                 pdf_path = converter_docx_para_pdf(docx_path, BASE_DIR, word_app)
-                LOGGER.info("  -> Gerado: %s", relative_display_path(pdf_path, BASE_DIR))
+                LOGGER.info(
+                    "  -> Gerado: %s", relative_display_path(pdf_path, BASE_DIR)
+                )
                 converters_sucesso += 1
                 if pasta_orig_nome:
                     pasta_stats[pasta_orig_nome]["sucessos"] += 1
@@ -206,7 +223,11 @@ def main() -> None:
 
     # Finalização das pastas: se todas as certidões foram convertidas sem erros
     for pasta_nome, stats in pasta_stats.items():
-        if stats["total"] > 0 and stats["erros"] == 0 and stats["sucessos"] == stats["total"]:
+        if (
+            stats["total"] > 0
+            and stats["erros"] == 0
+            and stats["sucessos"] == stats["total"]
+        ):
             orig = stats["caminho_orig"]
             dest = stats["caminho_dest"]
             pasta_traduzidas = BASE_DIR / f"{pasta_nome}_traduzidas"
@@ -217,7 +238,9 @@ def main() -> None:
                     renomear_pasta_com_retry(orig, pasta_traduzidas)
                     renomear_pasta_com_retry(dest, orig)
                 except Exception as e:
-                    LOGGER.error("Erro ao reorganizar pastas para '%s': %s", pasta_nome, e)
+                    LOGGER.error(
+                        "Erro ao reorganizar pastas para '%s': %s", pasta_nome, e
+                    )
         elif stats["erros"] > 0:
             LOGGER.warning(
                 "A pasta original '%s' foi mantida devido a erros na conversão (%d erro(s)).",
@@ -235,4 +258,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-
