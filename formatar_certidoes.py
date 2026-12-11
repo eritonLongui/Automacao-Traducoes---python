@@ -39,37 +39,37 @@ def identificar_tipo_pelo_nome(nome_arquivo: str) -> str:
 
     if re.match(r"^CC\b", stem):
         return "casamento"
-    
+
     if re.match(r"^CO\b", stem):
         return "obito"
 
     return "desconhecido"
+
 
 def extrair_nomes_arquivo(nome_arquivo: str):
     tipo = identificar_tipo_pelo_nome(nome_arquivo)
     stem = Path(nome_arquivo).stem.strip()
 
     if tipo == "nascimento":
-        return [
-            re.sub(r"^CN\s+", "", stem, flags=re.IGNORECASE).strip()
-        ]
+        return [re.sub(r"^CN\s+", "", stem, flags=re.IGNORECASE).strip()]
 
     if tipo == "casamento":
         nomes = re.sub(r"^CC\s+", "", stem, flags=re.IGNORECASE)
 
         return [
-            nome.strip()
-            for nome in re.split(r"\s+e\s+", nomes, flags=re.IGNORECASE)
+            nome.strip() for nome in re.split(r"\s+e\s+", nomes, flags=re.IGNORECASE)
         ]
-    
+
     if tipo == "obito":
         return [re.sub(r"^CO\s+", "", stem, flags=re.IGNORECASE).strip()]
 
     return []
 
+
 def criar_pastas(base_saida: Path, base_debug: Path) -> None:
     base_saida.mkdir(parents=True, exist_ok=True)
     base_debug.mkdir(parents=True, exist_ok=True)
+
 
 def limpar_arquivos_processados(entrada_base: Path) -> None:
     """
@@ -86,6 +86,7 @@ def limpar_arquivos_processados(entrada_base: Path) -> None:
             shutil.rmtree(item)
         else:
             item.unlink()
+
 
 def caminho_saida(
     arquivo_entrada: Path,
@@ -174,17 +175,14 @@ def processar_arquivo(
 
         paragrafos = extrair_paragrafos_corpo(doc)
 
-        texto_extraido = "\n\n".join(
-            f"[{p['id']}]\n{p['text']}"
-            for p in paragrafos
-        )
+        texto_extraido = "\n\n".join(f"[{p['id']}]\n{p['text']}" for p in paragrafos)
         (debug_base / f"{arquivo.stem}_extraido.txt").write_text(
             texto_extraido,
             encoding="utf-8",
         )
 
         print(f"\n========== {arquivo.name} ==========")
-        
+
         analise = analisar_documento(
             paragrafos,
             debug_base=debug_base,
@@ -206,7 +204,7 @@ def processar_arquivo(
             corpo_range=corpo_range,
         )
 
-        aplicar_segmentos(doc, analise["segments"]) 
+        aplicar_segmentos(doc, analise["segments"])
 
         replace_final_date(doc)
 
@@ -274,10 +272,12 @@ def nome_pasta_processando(entrada_trabalho: Path, arquivos: list[Path]) -> str:
         rel = next(iter(pastas_relativas))
         return str(rel)
 
-    nomes_topo = sorted({
-        rel.parts[0] if rel.parts else entrada_trabalho.name
-        for rel in pastas_relativas
-    })
+    nomes_topo = sorted(
+        {
+            rel.parts[0] if rel.parts else entrada_trabalho.name
+            for rel in pastas_relativas
+        }
+    )
 
     return ", ".join(nomes_topo)
 

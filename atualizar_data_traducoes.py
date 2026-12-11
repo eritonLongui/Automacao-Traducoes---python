@@ -22,7 +22,9 @@ def atualizar_datas_saida(saida_dir: Path = SAIDA_DIR) -> int:
         print(f"Nenhum arquivo .docx encontrado em: {saida_dir}")
         return 0
 
-    print(f"Atualizando data da tradução para a data atual em {len(arquivos)} arquivo(s)...")
+    print(
+        f"Atualizando data da tradução para a data atual em {len(arquivos)} arquivo(s)..."
+    )
 
     pythoncom.CoInitialize()
     word = None

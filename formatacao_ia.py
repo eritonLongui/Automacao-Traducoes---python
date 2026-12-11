@@ -25,7 +25,7 @@ load_dotenv()
 
 
 def formatar_paragrafos_para_prompt(
-    paragrafos: List[Dict[str, Any]]
+    paragrafos: List[Dict[str, Any]],
 ) -> Tuple[str, List[Dict[str, Any]], Dict[int, int]]:
     """
     Constrói o JSON enviado para a IA com IDs sequenciais 1..N.
@@ -43,11 +43,13 @@ def formatar_paragrafos_para_prompt(
         )
         mapa_prompt_para_real[idx] = int(p["id"])
 
-    bloco = {
-        "paragraphs": paragrafos_prompt
-    }
+    bloco = {"paragraphs": paragrafos_prompt}
 
-    return json.dumps(bloco, ensure_ascii=False, indent=2), paragrafos_prompt, mapa_prompt_para_real
+    return (
+        json.dumps(bloco, ensure_ascii=False, indent=2),
+        paragrafos_prompt,
+        mapa_prompt_para_real,
+    )
 
 
 def extrair_json_da_resposta(texto: str) -> Dict[str, Any]:
@@ -64,7 +66,7 @@ def extrair_json_da_resposta(texto: str) -> Dict[str, Any]:
         fim = texto.rfind("}")
 
         if inicio != -1 and fim != -1 and fim > inicio:
-            trecho = texto[inicio:fim + 1]
+            trecho = texto[inicio : fim + 1]
             return json.loads(trecho)
 
         raise ValueError("A resposta da IA não é um JSON válido.")
@@ -193,7 +195,7 @@ def traduzir_segmentos_para_word(
 
         if not ocorrencias:
             raise ValueError(f"Trecho não encontrado: {texto_para_busca!r}")
-        
+
         if seg["role"] in ROLE_ALTERACAO_PRIMEIRA_OCORRENCIA:
             ocorrencias = ocorrencias[:1]
 
@@ -278,6 +280,7 @@ def interseccionar_resultados(
     Mantém apenas os segmentos que apareceram nas DUAS análises.
     Comparação por id + role + text normalizado.
     """
+
     def chave(seg: Dict[str, Any]) -> Tuple[int, str, str]:
         texto_norm, _ = _normalizar_com_mapa(str(seg.get("text", "")))
         return (
@@ -344,7 +347,7 @@ def _analisar_rodada(
                 config=genai.types.GenerateContentConfig(
                     system_instruction=system_instruction,
                     temperature=GEMINI_TEMPERATURE,
-                )
+                ),
             )
             content = response.text or ""
         except Exception:
@@ -361,14 +364,18 @@ def _analisar_rodada(
 
         if not content:
             if tentativa < 3:
-                print(f"      [Rodada {rodada}, tentativa {tentativa} falhou, tentando novamente...]")
+                print(
+                    f"      [Rodada {rodada}, tentativa {tentativa} falhou, tentando novamente...]"
+                )
                 time.sleep(1)
                 continue
             raise ValueError(f"A IA retornou resposta vazia na rodada {rodada}.")
 
         try:
             resultado = extrair_json_da_resposta(content)
-            resultado = validar_resposta(resultado, paragrafos_prompt, ROLE_DEFINITIONS_TODAS)
+            resultado = validar_resposta(
+                resultado, paragrafos_prompt, ROLE_DEFINITIONS_TODAS
+            )
             resultado = deduplicar_segmentos(resultado)
             return resultado
         except Exception as e:
@@ -380,7 +387,9 @@ def _analisar_rodada(
                 )
 
             if tentativa < 3:
-                print(f"      [Rodada {rodada}, tentativa {tentativa} inválida, tentando novamente...")
+                print(
+                    f"      [Rodada {rodada}, tentativa {tentativa} inválida, tentando novamente..."
+                )
                 time.sleep(1)
                 continue
 
@@ -433,4 +442,6 @@ def analisar_documento(
         raise ValueError("Nenhum segmento coincidiu nas duas análises.")
 
     _, _, mapa_prompt_para_real = formatar_paragrafos_para_prompt(paragrafos)
-    return traduzir_segmentos_para_word(resultado_final, paragrafos, mapa_prompt_para_real)
+    return traduzir_segmentos_para_word(
+        resultado_final, paragrafos, mapa_prompt_para_real
+    )

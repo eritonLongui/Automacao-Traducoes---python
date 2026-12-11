@@ -42,7 +42,7 @@ DATE_PATTERN = re.compile(
     r"(Poiché non risulta nient[’']altro nel documento da me tradotto, ho redatto il presente Strumento Pubblico di Traduzione nella città di Porto Alegre, il\s+)"
     r"(\d{2}/\d{2}/\d{4})"
     r"(\.)",
-    flags=re.IGNORECASE
+    flags=re.IGNORECASE,
 )
 
 
@@ -92,19 +92,16 @@ def extract_pdf_data(pdf_path: Path) -> dict[str, str]:
             "naturalização brasileira de",
             ", filho(a) de",
         ),
-
         "pai": between(
             text,
             "filho(a) de",
             " e de ",
         ),
-
         "mae": between(
             text,
             " e de ",
             ", natural de",
         ),
-
         "local": normalize_country(
             between(
                 text,
@@ -112,7 +109,6 @@ def extract_pdf_data(pdf_path: Path) -> dict[str, str]:
                 ", nascido(a)",
             )
         ),
-
         "data_nascimento": translate_month(
             between(
                 text,
@@ -120,19 +116,16 @@ def extract_pdf_data(pdf_path: Path) -> dict[str, str]:
                 ".",
             )
         ),
-
         "hora_emissao": between(
             text,
             "emitida às",
             "h do dia",
         ),
-
         "data_emissao": between(
             text,
             "do dia",
             "(Hora e Data",
         ),
-
         "codigo": between(
             text,
             "código verificador",
@@ -207,9 +200,9 @@ def fill_document(doc_path: Path, data: dict[str, str]) -> None:
 
         for old, new in replacements.items():
             replace_text(doc, old, new)
-        
+
         replace_final_date(doc)
-        
+
         doc.Save()
 
     finally:
@@ -246,6 +239,7 @@ def limpar_entrada():
         else:
             item.unlink()
 
+
 def main():
 
     if not MODEL_PATH.exists():
@@ -260,6 +254,7 @@ def main():
         process_pdf(pdf)
 
     limpar_entrada()
+
 
 if __name__ == "__main__":
     main()

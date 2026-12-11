@@ -27,7 +27,7 @@ DATE_PATTERN = re.compile(
     r"(Poiché non risulta nient[’']altro nel documento da me tradotto, ho redatto il presente Strumento Pubblico di Traduzione nella città di Porto Alegre, il\s+)"
     r"(\d{2}/\d{2}/\d{4})"
     r"(\.)",
-    flags=re.IGNORECASE
+    flags=re.IGNORECASE,
 )
 
 WORD_CTRL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
@@ -79,7 +79,7 @@ def get_prefix_and_name(paragraph_texts):
         return None, None
 
     tipo = tipo_match.group(1).upper()
-    
+
     if tipo == "NASCITA":
         prefix = "CN"
     elif tipo == "MATRIMONIO":
@@ -98,7 +98,7 @@ def get_prefix_and_name(paragraph_texts):
 
         # Caso 1: Parágrafo contém apenas 'NOME' (ou 'NOME:', 'NOME -')
         if re.match(r"^NOME\s*[:\-]?$", clean_p, flags=re.IGNORECASE):
-            for nxt in paragraph_texts[i + 1:]:
+            for nxt in paragraph_texts[i + 1 :]:
                 nxt_clean = nxt.strip()
                 if nxt_clean:
                     nome = nxt_clean
@@ -141,9 +141,9 @@ def trim_edge_blank_paragraphs(doc):
                 changed = True
                 continue
 
+
 def remove_leading_layout_noise(doc):
     while doc.Paragraphs.Count > 0:
-
         # Remove quebra de página manual
         if doc.Content.End > 1 and doc.Range(0, 1).Text == "\x0c":
             doc.Range(0, 1).Delete()
@@ -163,6 +163,7 @@ def remove_leading_layout_noise(doc):
             pass
 
         break
+
 
 def normalize_first_paragraph(doc):
     """
@@ -205,10 +206,7 @@ def split_doc(input_doc: Path, output_dir: Path):
     word.DisplayAlerts = 0
 
     doc = word.Documents.Open(
-        str(input_doc),
-        ReadOnly=True,
-        AddToRecentFiles=False,
-        ConfirmConversions=False
+        str(input_doc), ReadOnly=True, AddToRecentFiles=False, ConfirmConversions=False
     )
 
     try:
@@ -216,20 +214,24 @@ def split_doc(input_doc: Path, output_dir: Path):
         starts = find_cert_start_indices(paragraphs)
 
         if not starts:
-            raise RuntimeError(f"Não encontrei o início das certidões em: {input_doc.name}")
+            raise RuntimeError(
+                f"Não encontrei o início das certidões em: {input_doc.name}"
+            )
 
         usados = {}
 
         with tempfile.TemporaryDirectory() as tmp_dir:
             tmp_dir = Path(tmp_dir)
-            
+
             total_certidoes = 0
 
             for idx, start_i in enumerate(starts):
-                search_limit = starts[idx + 1] if idx + 1 < len(starts) else len(paragraphs)
+                search_limit = (
+                    starts[idx + 1] if idx + 1 < len(starts) else len(paragraphs)
+                )
                 end_i = find_cert_end_index(paragraphs, start_i, search_limit)
 
-                segment_paragraphs = paragraphs[start_i:end_i + 1]
+                segment_paragraphs = paragraphs[start_i : end_i + 1]
                 segment_texts = [clean_text(p.Range.Text) for p in segment_paragraphs]
 
                 prefix, nome = get_prefix_and_name(segment_texts)
@@ -258,7 +260,7 @@ def split_doc(input_doc: Path, output_dir: Path):
                     str(temp_copy),
                     ReadOnly=False,
                     AddToRecentFiles=False,
-                    ConfirmConversions=False
+                    ConfirmConversions=False,
                 )
 
                 try:
@@ -267,7 +269,7 @@ def split_doc(input_doc: Path, output_dir: Path):
 
                     if start_pos > 0:
                         copy_doc.Range(0, start_pos).Delete()
-                        
+
                     first_char = copy_doc.Range(0, 1).Text
 
                     if first_char == "\x0e":

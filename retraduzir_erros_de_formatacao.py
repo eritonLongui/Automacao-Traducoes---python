@@ -38,7 +38,8 @@ def retraduzir_erros_de_formatacao() -> None:
 
     for pasta_familia in pastas_familias:
         arquivos_erro = [
-            item for item in pasta_familia.iterdir()
+            item
+            for item in pasta_familia.iterdir()
             if possui_sufixo_sem_formatacao(item)
         ]
 
@@ -61,13 +62,17 @@ def retraduzir_erros_de_formatacao() -> None:
 
             shutil.move(str(arquivo), str(destino_arquivo))
             total_arquivos += 1
-            print(f"  -> Movido: '{arquivo.name}' -> 'divididos/{pasta_familia.name}/{novo_nome}'")
+            print(
+                f"  -> Movido: '{arquivo.name}' -> 'divididos/{pasta_familia.name}/{novo_nome}'"
+            )
 
     print("\n" + "=" * 60)
     if total_arquivos == 0:
         print("Nenhum arquivo com sufixo '_sem_formatacao' encontrado em 'saida'.")
     else:
-        print(f"Concluído! {total_arquivos} arquivo(s) de {total_familias} família(s) movido(s) para 'divididos'.")
+        print(
+            f"Concluído! {total_arquivos} arquivo(s) de {total_familias} família(s) movido(s) para 'divididos'."
+        )
     print("=" * 60)
 
 

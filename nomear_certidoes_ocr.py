@@ -14,9 +14,9 @@ from google.genai import types
 load_dotenv()
 
 # Encodagem UTF-8 no console Windows
-if sys.stdout.encoding and sys.stdout.encoding.lower() != 'utf-8':
+if sys.stdout.encoding and sys.stdout.encoding.lower() != "utf-8":
     try:
-        sys.stdout.reconfigure(encoding='utf-8')
+        sys.stdout.reconfigure(encoding="utf-8")
     except Exception:
         pass
 
@@ -54,7 +54,10 @@ def pdf_page_to_png_bytes(pdf_doc: fitz.Document, page_num: int) -> bytes:
 # FLUXO 2: ARQUIVO ÚNICO COM TODAS AS CERTIDÕES (gemini-3.5-flash)
 # =========================================================
 
-def analisar_pdf_inteiro_em_uma_chamada(pdf_path: Path, max_retries: int = 5) -> list[dict]:
+
+def analisar_pdf_inteiro_em_uma_chamada(
+    pdf_path: Path, max_retries: int = 5
+) -> list[dict]:
     """
     Envia TODAS as páginas do PDF juntas em UMA ÚNICA CHAMADA à API usando gemini-3.5-flash.
     Retorna a lista estruturada das certidões presentes no documento com páginas de início/fim, prefixo e nome.
@@ -62,7 +65,10 @@ def analisar_pdf_inteiro_em_uma_chamada(pdf_path: Path, max_retries: int = 5) ->
     doc = fitz.open(pdf_path)
     total_pages = len(doc)
 
-    print(f"[+] Fluxo 2 (Arquivo Único): Enviando PDF completo ({total_pages} páginas) em 1 chamada via {MODELO_FLUXO_2_ARQUIVO_UNICO}...", flush=True)
+    print(
+        f"[+] Fluxo 2 (Arquivo Único): Enviando PDF completo ({total_pages} páginas) em 1 chamada via {MODELO_FLUXO_2_ARQUIVO_UNICO}...",
+        flush=True,
+    )
 
     contents = []
 
@@ -74,7 +80,9 @@ def analisar_pdf_inteiro_em_uma_chamada(pdf_path: Path, max_retries: int = 5) ->
             contents.append(page_text)
         else:
             img_bytes = pdf_page_to_png_bytes(doc, i)
-            contents.append(types.Part.from_bytes(data=img_bytes, mime_type="image/png"))
+            contents.append(
+                types.Part.from_bytes(data=img_bytes, mime_type="image/png")
+            )
 
     prompt_analise_total = f"""
     Você é um especialista em certidões cartorárias brasileiras (Nascimento, Casamento e Óbito).
@@ -113,9 +121,8 @@ def analisar_pdf_inteiro_em_uma_chamada(pdf_path: Path, max_retries: int = 5) ->
                 model=MODELO_FLUXO_2_ARQUIVO_UNICO,
                 contents=contents,
                 config=types.GenerateContentConfig(
-                    temperature=0,
-                    response_mime_type="application/json"
-                )
+                    temperature=0, response_mime_type="application/json"
+                ),
             )
             dados = json.loads(response.text.strip())
             certidoes = dados.get("certidoes", [])
@@ -124,10 +131,20 @@ def analisar_pdf_inteiro_em_uma_chamada(pdf_path: Path, max_retries: int = 5) ->
 
         except Exception as e:
             err_msg = str(e)
-            if "429" in err_msg or "RESOURCE_EXHAUSTED" in err_msg or "503" in err_msg or "UNAVAILABLE" in err_msg:
-                match_wait = re.search(r"retry in (\d+(?:\.\d+)?)s", err_msg, flags=re.IGNORECASE)
+            if (
+                "429" in err_msg
+                or "RESOURCE_EXHAUSTED" in err_msg
+                or "503" in err_msg
+                or "UNAVAILABLE" in err_msg
+            ):
+                match_wait = re.search(
+                    r"retry in (\d+(?:\.\d+)?)s", err_msg, flags=re.IGNORECASE
+                )
                 wait_seconds = float(match_wait.group(1)) + 2.0 if match_wait else 8.0
-                print(f"   [!] Limite de cota ativado ({MODELO_FLUXO_2_ARQUIVO_UNICO}). Aguardando {wait_seconds:.1f}s...", flush=True)
+                print(
+                    f"   [!] Limite de cota ativado ({MODELO_FLUXO_2_ARQUIVO_UNICO}). Aguardando {wait_seconds:.1f}s...",
+                    flush=True,
+                )
                 time.sleep(wait_seconds)
                 continue
             doc.close()
@@ -144,7 +161,9 @@ def fatiar_pdf_unico(pdf_path: Path):
     certidoes_meta = analisar_pdf_inteiro_em_uma_chamada(pdf_path)
 
     if not certidoes_meta:
-        raise ValueError("Nenhuma certidão estruturada foi identificada no PDF pela API do Gemini.")
+        raise ValueError(
+            "Nenhuma certidão estruturada foi identificada no PDF pela API do Gemini."
+        )
 
     doc_original = fitz.open(pdf_path)
     total_paginas = len(doc_original)
@@ -154,7 +173,10 @@ def fatiar_pdf_unico(pdf_path: Path):
     pasta_destino = SAIDA_DIR / nome_pasta_saida
     pasta_destino.mkdir(parents=True, exist_ok=True)
 
-    print(f"[+] Fatiando fisicamente {len(certidoes_meta)} certidão(ões) via PyMuPDF...", flush=True)
+    print(
+        f"[+] Fatiando fisicamente {len(certidoes_meta)} certidão(ões) via PyMuPDF...",
+        flush=True,
+    )
 
     paginas_cobertas = set()
 
@@ -179,16 +201,24 @@ def fatiar_pdf_unico(pdf_path: Path):
 
         contador = 1
         while caminho_saida.exists():
-            caminho_saida = pasta_destino / safe_filename(f"{prefixo} {nome} ({contador}).pdf")
+            caminho_saida = pasta_destino / safe_filename(
+                f"{prefixo} {nome} ({contador}).pdf"
+            )
             contador += 1
 
         novo_doc.save(caminho_saida)
         novo_doc.close()
 
-        print(f"  [V] Salvo: {nome_pasta_saida}/{caminho_saida.name} (Páginas {pag_inicio + 1} a {pag_fim + 1})", flush=True)
+        print(
+            f"  [V] Salvo: {nome_pasta_saida}/{caminho_saida.name} (Páginas {pag_inicio + 1} a {pag_fim + 1})",
+            flush=True,
+        )
 
     if len(paginas_cobertas) != total_paginas:
-        print(f"  [!] Alerta: {total_paginas - len(paginas_cobertas)} página(s) não foram atribuídas. Verifique a divisão.", flush=True)
+        print(
+            f"  [!] Alerta: {total_paginas - len(paginas_cobertas)} página(s) não foram atribuídas. Verifique a divisão.",
+            flush=True,
+        )
 
     doc_original.close()
     return pasta_destino
@@ -197,6 +227,7 @@ def fatiar_pdf_unico(pdf_path: Path):
 # =========================================================
 # FLUXO 1: PASTA COM CERTIDÕES INDIVIDUAIS (gemini-3.1-flash-lite)
 # =========================================================
+
 
 def processar_pasta_certidoes():
     """
@@ -215,12 +246,18 @@ def processar_pasta_certidoes():
     processados_com_sucesso = 0
     pastas_subdiretorios = set()
 
-    print(f"[+] Fluxo 1 (Pasta com Vários Arquivos): Processando {len(pdf_entries)} certidão(ões) via {MODELO_FLUXO_1_PASTA_CERTIDOES}...\n", flush=True)
+    print(
+        f"[+] Fluxo 1 (Pasta com Vários Arquivos): Processando {len(pdf_entries)} certidão(ões) via {MODELO_FLUXO_1_PASTA_CERTIDOES}...\n",
+        flush=True,
+    )
 
     for pdf_file, rel_parent in pdf_entries:
         try:
-            print(f" -> Lendo via {MODELO_FLUXO_1_PASTA_CERTIDOES}: {pdf_file.relative_to(ENTRADA_DIR)}", flush=True)
-            
+            print(
+                f" -> Lendo via {MODELO_FLUXO_1_PASTA_CERTIDOES}: {pdf_file.relative_to(ENTRADA_DIR)}",
+                flush=True,
+            )
+
             doc = fitz.open(pdf_file)
             texto_nativo = "\n".join([page.get_text("text") for page in doc]).strip()
             doc.close()
@@ -246,15 +283,17 @@ def processar_pasta_certidoes():
                 doc_img = fitz.open(pdf_file)
                 img_bytes = pdf_page_to_png_bytes(doc_img, page_num=0)
                 doc_img.close()
-                contents = [types.Part.from_bytes(data=img_bytes, mime_type="image/png"), prompt]
+                contents = [
+                    types.Part.from_bytes(data=img_bytes, mime_type="image/png"),
+                    prompt,
+                ]
 
             response = client.models.generate_content(
                 model=MODELO_FLUXO_1_PASTA_CERTIDOES,
                 contents=contents,
                 config=types.GenerateContentConfig(
-                    temperature=0,
-                    response_mime_type="application/json"
-                )
+                    temperature=0, response_mime_type="application/json"
+                ),
             )
 
             dados = json.loads(response.text.strip())
@@ -262,7 +301,10 @@ def processar_pasta_certidoes():
             nome = dados.get("nome")
 
             if not prefixo or not nome:
-                print(f" [!] Falha ao identificar certidao em: {pdf_file.name}", flush=True)
+                print(
+                    f" [!] Falha ao identificar certidao em: {pdf_file.name}",
+                    flush=True,
+                )
                 continue
 
             destino_dir = SAIDA_DIR / rel_parent
@@ -273,7 +315,9 @@ def processar_pasta_certidoes():
 
             contador = 1
             while destino.exists():
-                destino = destino_dir / safe_filename(f"{prefixo} {nome} ({contador}).pdf")
+                destino = destino_dir / safe_filename(
+                    f"{prefixo} {nome} ({contador}).pdf"
+                )
                 contador += 1
 
             shutil.copy2(pdf_file, destino)
@@ -286,20 +330,26 @@ def processar_pasta_certidoes():
                 pastas_subdiretorios.add(ENTRADA_DIR / rel_parent)
 
         except Exception as err:
-            print(f" [X] Erro ao processar arquivo {pdf_file.name}: {err}\n", flush=True)
+            print(
+                f" [X] Erro ao processar arquivo {pdf_file.name}: {err}\n", flush=True
+            )
 
     if processados_com_sucesso == len(pdf_entries):
-        print("[+] Todos os arquivos da pasta foram renomeados e movidos com sucesso!", flush=True)
+        print(
+            "[+] Todos os arquivos da pasta foram renomeados e movidos com sucesso!",
+            flush=True,
+        )
         for pasta in pastas_subdiretorios:
             if pasta.exists():
                 print(f"[+] Removendo subpasta de entrada: {pasta}", flush=True)
                 shutil.rmtree(pasta)
-        print(f"[+] Limpeza da pasta de entrada concluida!", flush=True)
+        print("[+] Limpeza da pasta de entrada concluida!", flush=True)
 
 
 # =========================================================
 # ORQUESTRADOR PRINCIPAL DO FLUXO
 # =========================================================
+
 
 def main():
     if not ENTRADA_DIR.exists():
@@ -307,23 +357,37 @@ def main():
         return
 
     itens_entrada = [p for p in ENTRADA_DIR.iterdir() if not p.name.startswith(".")]
-    arquivos_pdf = [p for p in itens_entrada if p.is_file() and p.suffix.lower() == ".pdf"]
+    arquivos_pdf = [
+        p for p in itens_entrada if p.is_file() and p.suffix.lower() == ".pdf"
+    ]
     pastas = [p for p in itens_entrada if p.is_dir()]
 
     # FLUXO 2: ARQUIVO PDF ÚNICO EM /entrada -> Modelo: gemini-3.5-flash
     if arquivos_pdf:
         pdf_target = arquivos_pdf[0]
-        print(f"[+] [FLUXO 2] Detectado arquivo único em /entrada: {pdf_target.name}", flush=True)
+        print(
+            f"[+] [FLUXO 2] Detectado arquivo único em /entrada: {pdf_target.name}",
+            flush=True,
+        )
         try:
             pasta_criada = fatiar_pdf_unico(pdf_target)
             pdf_target.unlink()
-            print(f"\n[+] PDF original removido de /entrada. Todas as certidões divididas e nomeadas em: /saida/{pasta_criada.name}", flush=True)
+            print(
+                f"\n[+] PDF original removido de /entrada. Todas as certidões divididas e nomeadas em: /saida/{pasta_criada.name}",
+                flush=True,
+            )
         except Exception as e:
-            print(f"\n[X] Erro ao fatiar/renomear o PDF {pdf_target.name}: {e}", flush=True)
+            print(
+                f"\n[X] Erro ao fatiar/renomear o PDF {pdf_target.name}: {e}",
+                flush=True,
+            )
 
     # FLUXO 1: PASTA COM VÁRIOS ARQUIVOS EM /entrada -> Modelo: gemini-3.1-flash-lite
     elif pastas:
-        print(f"[+] [FLUXO 1] Detectada estrutura de pasta em /entrada: {pastas[0].name}", flush=True)
+        print(
+            f"[+] [FLUXO 1] Detectada estrutura de pasta em /entrada: {pastas[0].name}",
+            flush=True,
+        )
         processar_pasta_certidoes()
 
     else:

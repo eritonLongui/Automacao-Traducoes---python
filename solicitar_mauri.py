@@ -27,7 +27,6 @@ from email.mime.base import MIMEBase
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from pathlib import Path
-from typing import List
 
 from dotenv import load_dotenv
 
@@ -37,7 +36,6 @@ from numerar_traducoes import (
     GOOGLE_SHEETS_ID,
     GSpreadSheetClient,
     _split_family_token,
-    extract_document_name,
 )
 
 # Carrega variáveis de ambiente
@@ -104,6 +102,7 @@ LOGGER = logging.getLogger("solicitar_mauri")
 # FUNÇÕES DE APOIO
 # =========================
 
+
 def discover_mauri_tasks(base_dir: Path) -> list[tuple[Path, str, list[Path]]]:
     """
     Varre ./entrada e localiza pastas de família que possuem arquivos PDF (.pdf).
@@ -126,11 +125,17 @@ def discover_mauri_tasks(base_dir: Path) -> list[tuple[Path, str, list[Path]]]:
         # Procura PDFs diretamente na pasta da família ou em subpasta 'mauri'
         pdf_files = []
         for f in item.rglob("*.pdf"):
-            if f.is_file() and not f.name.startswith("~$") and not f.name.startswith("."):
+            if (
+                f.is_file()
+                and not f.name.startswith("~$")
+                and not f.name.startswith(".")
+            ):
                 pdf_files.append(f)
 
         if pdf_files:
-            tasks.append((item, family_name, sorted(pdf_files, key=lambda x: x.name.lower())))
+            tasks.append(
+                (item, family_name, sorted(pdf_files, key=lambda x: x.name.lower()))
+            )
 
     return tasks
 
@@ -175,25 +180,38 @@ def parse_mauri_document_name(doc_path: Path) -> tuple[str, str, str | None]:
         lang_name = detected_suffix.lower()
         foreign_type = f"Certidão estrangeira ({lang_name})"
         # Tenta extrair a pessoa removendo o prefixo se existir
-        matched_prefix = False
         # Ordena prefixos por tamanho desc (CNN antes de CN)
-        for pref in sorted(list(DOC_TYPE_MAP.keys()) + list(DOC_FULLNAME_MAP.keys()), key=len, reverse=True):
-            if raw_clean.startswith(pref) and (len(raw_clean) == len(pref) or raw_clean[len(pref)] in " -_"):
-                person = stem[len(pref):].strip(" -_")
+        for pref in sorted(
+            list(DOC_TYPE_MAP.keys()) + list(DOC_FULLNAME_MAP.keys()),
+            key=len,
+            reverse=True,
+        ):
+            if raw_clean.startswith(pref) and (
+                len(raw_clean) == len(pref) or raw_clean[len(pref)] in " -_"
+            ):
+                person = stem[len(pref) :].strip(" -_")
                 return foreign_type, person, detected_suffix
 
         return foreign_type, stem, detected_suffix
 
     # Detecta prefixos conhecidos (CNN, CN, CC, CO, DIV, ESC, PR)
-    for pref, (sing, _) in sorted(DOC_TYPE_MAP.items(), key=lambda x: len(x[0]), reverse=True):
-        if raw_clean.startswith(pref) and (len(raw_clean) == len(pref) or raw_clean[len(pref)] in " -_"):
-            person = stem[len(pref):].strip(" -_")
+    for pref, (sing, _) in sorted(
+        DOC_TYPE_MAP.items(), key=lambda x: len(x[0]), reverse=True
+    ):
+        if raw_clean.startswith(pref) and (
+            len(raw_clean) == len(pref) or raw_clean[len(pref)] in " -_"
+        ):
+            person = stem[len(pref) :].strip(" -_")
             return sing, person, detected_suffix
 
     # Detecta por extenso (DIVORCIO, ESCRITURA, etc.)
-    for full_pref, (sing, _) in sorted(DOC_FULLNAME_MAP.items(), key=lambda x: len(x[0]), reverse=True):
-        if raw_clean.startswith(full_pref) and (len(raw_clean) == len(full_pref) or raw_clean[len(full_pref)] in " -_"):
-            person = stem[len(full_pref):].strip(" -_")
+    for full_pref, (sing, _) in sorted(
+        DOC_FULLNAME_MAP.items(), key=lambda x: len(x[0]), reverse=True
+    ):
+        if raw_clean.startswith(full_pref) and (
+            len(raw_clean) == len(full_pref) or raw_clean[len(full_pref)] in " -_"
+        ):
+            person = stem[len(full_pref) :].strip(" -_")
             return sing, person, detected_suffix
 
     # Regra de fallback: mantém o nome do arquivo
@@ -275,7 +293,11 @@ def send_email_smtp(
     for file_path in attachments:
         with open(file_path, "rb") as f:
             data = f.read()
-        maintype, subtype = ("application", "pdf") if file_path.suffix.lower() == ".pdf" else ("application", "octet-stream")
+        maintype, subtype = (
+            ("application", "pdf")
+            if file_path.suffix.lower() == ".pdf"
+            else ("application", "octet-stream")
+        )
         part = MIMEBase(maintype, subtype)
         part.set_payload(data)
         encoders.encode_base64(part)
@@ -355,7 +377,9 @@ def clean_processed_family_folder(family_dir: Path, sent_files: list[Path]) -> N
                 file_path.unlink()
                 LOGGER.info("Arquivo PDF removido: %s", file_path.name)
         except Exception as exc:
-            LOGGER.warning("Não foi possível excluir o arquivo '%s': %s", file_path.name, exc)
+            LOGGER.warning(
+                "Não foi possível excluir o arquivo '%s': %s", file_path.name, exc
+            )
 
     # Remove subpastas vazias (ex: se existia uma subpasta 'mauri' vazia)
     for sub in list(family_dir.iterdir()):
@@ -370,7 +394,8 @@ def clean_processed_family_folder(family_dir: Path, sent_files: list[Path]) -> N
 
     # Verifica se restou algum arquivo ou pasta na família
     remaining_items = [
-        item for item in family_dir.iterdir()
+        item
+        for item in family_dir.iterdir()
         if not item.name.startswith(".") and not item.name.startswith("~$")
     ]
 
@@ -379,7 +404,11 @@ def clean_processed_family_folder(family_dir: Path, sent_files: list[Path]) -> N
             shutil.rmtree(family_dir)
             LOGGER.info("Pasta da família vazia removida: %s", family_dir.name)
         except Exception as exc:
-            LOGGER.warning("Não foi possível remover a pasta da família '%s': %s", family_dir.name, exc)
+            LOGGER.warning(
+                "Não foi possível remover a pasta da família '%s': %s",
+                family_dir.name,
+                exc,
+            )
     else:
         LOGGER.info(
             "Pasta da família '%s' mantida pois contém outros documentos (%d restante(s), ex: .docx/.doc).",
@@ -388,7 +417,9 @@ def clean_processed_family_folder(family_dir: Path, sent_files: list[Path]) -> N
         )
 
 
-def mover_pastas_restantes_para_divididos(entrada_dir: Path, divididos_dir: Path, silencioso: bool = False) -> None:
+def mover_pastas_restantes_para_divididos(
+    entrada_dir: Path, divididos_dir: Path, silencioso: bool = False
+) -> None:
     """
     Ao final do fluxo (após envio e remoção dos PDFs), move todas as pastas de famílias
     remanescentes em ./entrada diretamente para ./divididos, sem alterar absolutamente nada
@@ -397,7 +428,9 @@ def mover_pastas_restantes_para_divididos(entrada_dir: Path, divididos_dir: Path
     if not entrada_dir.exists():
         return
 
-    pastas_familias = [p for p in entrada_dir.iterdir() if p.is_dir() and not p.name.startswith(".")]
+    pastas_familias = [
+        p for p in entrada_dir.iterdir() if p.is_dir() and not p.name.startswith(".")
+    ]
     if not pastas_familias:
         return
 
@@ -411,7 +444,10 @@ def mover_pastas_restantes_para_divididos(entrada_dir: Path, divididos_dir: Path
         destino = divididos_dir / pasta.name
         if destino.exists():
             if not silencioso:
-                LOGGER.warning("A pasta '%s' já existe em 'divididos'. Mesclando/atualizando arquivos...", pasta.name)
+                LOGGER.warning(
+                    "A pasta '%s' já existe em 'divididos'. Mesclando/atualizando arquivos...",
+                    pasta.name,
+                )
             # Move arquivo por arquivo se a pasta já existir em divididos
             for item in pasta.iterdir():
                 dest_item = destino / item.name
@@ -437,10 +473,12 @@ def mover_pastas_restantes_para_divididos(entrada_dir: Path, divididos_dir: Path
 # EXECUÇÃO PRINCIPAL
 # =========================
 
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Solicitação de traduções - Mauri")
     parser.add_argument(
-        "--dry-run", "-t",
+        "--dry-run",
+        "-t",
         action="store_true",
         help="Modo simulação: valida pastas, monta e-mail e verifica planilha sem enviar e sem apagar nada.",
     )
@@ -450,10 +488,14 @@ def main() -> None:
     tasks = discover_mauri_tasks(ENTRADA_DIR)
 
     if not tasks:
-        print("\nNenhuma solicitação para o Mauri encontrada, seguindo com os próximos fluxos...\n")
+        print(
+            "\nNenhuma solicitação para o Mauri encontrada, seguindo com os próximos fluxos...\n"
+        )
         # Se não há PDFs para enviar mas há pastas em entrada, move silenciosamente para divididos
         if not dry_run:
-            mover_pastas_restantes_para_divididos(ENTRADA_DIR, DIVIDIDOS_DIR, silencioso=True)
+            mover_pastas_restantes_para_divididos(
+                ENTRADA_DIR, DIVIDIDOS_DIR, silencioso=True
+            )
         return
 
     print("=" * 60)
@@ -476,16 +518,24 @@ def main() -> None:
     urgency_by_family: dict[str, bool] = {}
     if len(tasks) == 1:
         _, family_name, _ = tasks[0]
-        resposta_urgente = input("O envio é URGENTE? Digite 's' ou 'sim' (ou apenas Enter para Não): ").strip().lower()
+        resposta_urgente = (
+            input("O envio é URGENTE? Digite 's' ou 'sim' (ou apenas Enter para Não): ")
+            .strip()
+            .lower()
+        )
         is_urgent = resposta_urgente in ["s", "sim"]
         urgency_by_family[family_name] = is_urgent
         print(f">> Marcado como: [{'URGENTE' if is_urgent else 'NORMAL'}]")
     else:
         print("Informe a urgência para cada família:\n")
         for idx, (_, family_name, _) in enumerate(tasks, start=1):
-            resposta_urgente = input(
-                f"  {idx}. O envio de '{family_name}' é URGENTE? Digite 's' ou 'sim' (ou Enter para Não): "
-            ).strip().lower()
+            resposta_urgente = (
+                input(
+                    f"  {idx}. O envio de '{family_name}' é URGENTE? Digite 's' ou 'sim' (ou Enter para Não): "
+                )
+                .strip()
+                .lower()
+            )
             is_urgent = resposta_urgente in ["s", "sim"]
             urgency_by_family[family_name] = is_urgent
             print(f"     >> '{family_name}': [{'URGENTE' if is_urgent else 'NORMAL'}]")
@@ -561,20 +611,11 @@ def main() -> None:
             intro_html = "<p>Olá,</p><p>Seguem traduções à serem feitas:</p>"
 
         # Versão texto puro (com quebras de linha e assinatura em texto)
-        body_text = (
-            f"{intro_text}"
-            f"{items_text}\n\n\n"
-            f"Atenciosamente,"
-        )
+        body_text = f"{intro_text}{items_text}\n\n\nAtenciosamente,"
 
         # Versão HTML (com quebras de linha e 'Atenciosamente,' em itálico)
         body_html = (
-            f"{intro_html}"
-            f"<ul>"
-            f"{items_html}"
-            f"</ul>"
-            f"<br><br>"
-            f"<p><i>Atenciosamente,</i></p>"
+            f"{intro_html}<ul>{items_html}</ul><br><br><p><i>Atenciosamente,</i></p>"
         )
 
         try:
@@ -583,7 +624,9 @@ def main() -> None:
                 print("\n[SIMULAÇÃO] --- PRÉVIA DO E-MAIL ---")
                 print(f"De:   {SMTP_USER or '(Definido no .env)'}")
                 print(f"Para: {', '.join(EMAIL_TO)}")
-                print(f"Cc:   {', '.join(simulated_cc) if simulated_cc else '(Nenhum - remetente removido)'}")
+                print(
+                    f"Cc:   {', '.join(simulated_cc) if simulated_cc else '(Nenhum - remetente removido)'}"
+                )
                 print(f"Assunto: {subject}")
                 print(f"Anexos ({len(files)}): {[f.name for f in files]}")
                 print("\n--- CORPO DO E-MAIL (Texto Puro) ---")
@@ -604,7 +647,9 @@ def main() -> None:
                         target_row = idx
                         break
 
-                print(f"[SIMULAÇÃO] Planilha: Seria gravado na linha {target_row} da aba MAURIZIO:")
+                print(
+                    f"[SIMULAÇÃO] Planilha: Seria gravado na linha {target_row} da aba MAURIZIO:"
+                )
                 print(f"            Coluna C (Cliente): {family_name}")
                 print(f"            Coluna D (Tipo):    {tipo_resumo_planilha}")
                 print(f"            Coluna E (Data):    {hoje.strftime('%d/%m/%Y')}")
@@ -639,12 +684,17 @@ def main() -> None:
             clean_processed_family_folder(family_dir, files)
 
             sucessos += 1
-            LOGGER.info("Processamento da família '%s' concluído com sucesso!", family_name)
+            LOGGER.info(
+                "Processamento da família '%s' concluído com sucesso!", family_name
+            )
 
         except Exception as exc:
             falhas += 1
             LOGGER.error("Falha ao processar família '%s': %s", family_name, exc)
-            LOGGER.warning("Os arquivos de '%s' NÃO foram apagados para garantir a segurança.", family_name)
+            LOGGER.warning(
+                "Os arquivos de '%s' NÃO foram apagados para garantir a segurança.",
+                family_name,
+            )
 
     print("\n" + "=" * 60)
     print(f"Resumo da Execução: {sucessos} com sucesso, {falhas} falha(s).")
@@ -654,7 +704,9 @@ def main() -> None:
     if not dry_run:
         mover_pastas_restantes_para_divididos(ENTRADA_DIR, DIVIDIDOS_DIR)
     else:
-        print("\n[SIMULAÇÃO] Se não estivesse em modo teste, as pastas remanescentes seriam movidas para 'divididos'.")
+        print(
+            "\n[SIMULAÇÃO] Se não estivesse em modo teste, as pastas remanescentes seriam movidas para 'divididos'."
+        )
 
 
 if __name__ == "__main__":
