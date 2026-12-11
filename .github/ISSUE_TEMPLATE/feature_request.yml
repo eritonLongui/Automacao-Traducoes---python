@@ -1,0 +1,78 @@
+
+name: Feature Request
+description: Sugira uma nova funcionalidade ou melhoria para o projeto.
+title: "[FEATURE] "
+labels:
+  - enhancement
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Obrigado por contribuir com uma sugestão!
+        Preencha as informações abaixo para que a proposta possa ser avaliada.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problema ou necessidade
+      description: Qual problema ou necessidade esta funcionalidade pretende resolver?
+      placeholder: Descreva o cenário atual e a dificuldade encontrada.
+    validations:
+      required: true
+
+  - type: textarea
+    id: solution
+    attributes:
+      label: Solução proposta
+      description: Como você imagina que essa funcionalidade deveria funcionar?
+      placeholder: Descreva sua proposta.
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternativas consideradas
+      description: Existem outras formas de resolver esse problema?
+      placeholder: Descreva alternativas, se houver.
+    validations:
+      required: false
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Área afetada
+      description: Qual parte do projeto será impactada?
+      options:
+        - Processamento de documentos
+        - Tradução de documentos
+        - Google Sheets
+        - Integração com Gemini
+        - Microsoft Word
+        - Envio de e-mails
+        - Interface e experiência de uso
+        - Configuração e infraestrutura
+        - Outra
+    validations:
+      required: true
+
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Critérios de aceitação
+      description: Como poderemos verificar que a funcionalidade foi implementada corretamente?
+      placeholder: |
+        - [ ] Critério 1
+        - [ ] Critério 2
+        - [ ] Critério 3
+    validations:
+      required: true
+
+  - type: textarea
+    id: additional
+    attributes:
+      label: Informações adicionais
+      description: Inclua exemplos ou referências relevantes. Não envie credenciais ou documentos reais.
+      placeholder: Informações complementares.
+    validations:
+      required: false
