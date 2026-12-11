@@ -557,9 +557,6 @@ def update_word_document_footer(
             )
 
         target_paragraph = footer.Paragraphs(2)
-        current_text = str(target_paragraph.Range.Text)
-
-        # LOGGER.info("Texto atual do rodapé alvo: %r", current_text)
 
         target_paragraph.Range.Text = replacement_text
 

@@ -180,7 +180,6 @@ def parse_mauri_document_name(doc_path: Path) -> tuple[str, str, str | None]:
         lang_name = detected_suffix.lower()
         foreign_type = f"Certidão estrangeira ({lang_name})"
         # Tenta extrair a pessoa removendo o prefixo se existir
-        matched_prefix = False
         # Ordena prefixos por tamanho desc (CNN antes de CN)
         for pref in sorted(
             list(DOC_TYPE_MAP.keys()) + list(DOC_FULLNAME_MAP.keys()),
