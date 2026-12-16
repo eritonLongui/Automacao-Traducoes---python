@@ -107,7 +107,7 @@ numerar_traducoes.py:
 - **Critério de aceite:** PDFs em `originais/` e `TRADUCAO_ANALISE_processual/` não são enviados ao Mauri, são nomeados individualmente e chegam em `./divididos/<Familia>/` ao lado dos `.docx`.
 
 ### Etapa 3 — Criação do `formatar_cnn.py` e Runner `.bat`
-- **Status:** `[ ]` Pendente
+- **Status:** `[x]` Concluída
 - **Arquivos:** `formatar_cnn.py` (novo, oculto com `attrib +h`), `executar formatar_cnn.bat` (novo, visível), `setup.bat`
 - **O que fazer:**
   - Implementar `formatar_cnn.py` utilizando Word COM (`formatacao_leitor_word.py` / `formatacao_aplicador.py`) para localizar arquivos `CNN ... .docx` em `./divididos` (ou pasta informada), extrair o(s) nome(s) pesquisado(s) a partir do nome do arquivo e aplicar negrito em todas as ocorrências no corpo do documento.
