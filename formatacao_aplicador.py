@@ -644,3 +644,43 @@ def aplicar_segmentos(doc, segmentos: List[Dict[str, Any]]) -> None:
             aplicar_segmento(doc, seg)
         except Exception:
             continue
+
+
+WD_YELLOW = 7
+
+
+def aplicar_destaque_amarelo(
+    doc,
+    trechos: List[str],
+    corpo_range=None,
+) -> int:
+    """
+    Aplica marca-texto amarelo (wdYellow = 7) nos trechos informados,
+    sem alterar o texto ou formatação de fonte existente.
+    """
+    total = 0
+    for busca in trechos:
+        busca = (busca or "").strip()
+        if not busca:
+            continue
+
+        rng = corpo_range.Duplicate if corpo_range else doc.Content.Duplicate
+        find = rng.Find
+        search_end = rng.End
+
+        find.ClearFormatting()
+        find.Text = busca
+        find.MatchCase = False
+        find.MatchWholeWord = False
+        find.Forward = True
+        find.Wrap = WD_FIND_STOP
+
+        while find.Execute():
+            if rng.Start >= search_end:
+                break
+            rng.HighlightColorIndex = WD_YELLOW
+            total += 1
+            rng.Collapse(WD_COLLAPSE_END)
+            rng.End = search_end
+
+    return total

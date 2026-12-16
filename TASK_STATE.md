@@ -116,7 +116,7 @@ numerar_traducoes.py:
 - **Critério de aceite:** Arquivos `CNN *.docx` recebem negrito no nome pesquisado sem corromper cabeçalho/rodapé/estrutura.
 
 ### Etapa 4 — Marca-Texto Amarelo no Word e Conferência de Dados (Original PDF ↔ Tradução DOCX)
-- **Status:** `[ ]` Pendente
+- **Status:** `[x]` Concluída
 - **Arquivos:** `formatacao_aplicador.py`, `formatacao_config.py`, novo módulo `conferencia_dados_ia.py` (oculto com `attrib +h`)
 - **O que fazer:**
   - Adicionar `aplicar_destaque_amarelo(doc, trechos, corpo_range=None)` em `formatacao_aplicador.py` usando `HighlightColorIndex = 7` (`wdYellow`).
