@@ -21,7 +21,7 @@ echo.
 
 echo Instalando dependencias...
 python -m pip install --upgrade pip
-python -m pip install -r requirements.txt
+python -m pip install -r requirements-dev.txt
 
 echo.
 
@@ -39,6 +39,7 @@ if exist __pycache__ attrib +h __pycache__
 if exist modelos attrib +h modelos
 if exist .git attrib +h .git
 if exist divididos attrib +h divididos
+if exist .github attrib +h .github
 
 :: Garante visibilidade das pastas de uso principal (entrada e saida)
 if exist entrada attrib -h entrada

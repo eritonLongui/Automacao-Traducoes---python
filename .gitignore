@@ -39,5 +39,6 @@ debug_ia/
 # Arquivo de credenciais
 numero-traducao-82a46e53b009.json
 
-.venv/
-.venv
+# Cache de testes
+.pytest_cache/
+.ruff_cache
