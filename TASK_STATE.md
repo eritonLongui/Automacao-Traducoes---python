@@ -127,7 +127,7 @@ numerar_traducoes.py:
 - **Critério de aceite:** Divergências simuladas/reais entre PDF e DOCX são destacadas em amarelo no Word; `PR`/`CNN` sem erros vão para `concluidos/`.
 
 ### Etapa 5 — Ciclo de Revisão de Formatação (`Decision ↔ Thinking`) com Anti-Loop
-- **Status:** `[ ]` Pendente
+- **Status:** `[x]` Concluída
 - **Arquivos:** `formatacao_leitor_word.py`, `formatacao_ia.py`, `formatacao_aplicador.py`, `formatar_certidoes.py`
 - **O que fazer:**
   - Estender `formatacao_leitor_word.py` para extrair parágrafos junto com resumo da formatação aplicada (trechos em negrito, maiúsculas, Title Case) para inspeção do Decision.

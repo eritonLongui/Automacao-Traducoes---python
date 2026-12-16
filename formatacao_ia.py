@@ -449,3 +449,111 @@ def analisar_documento(
     return traduzir_segmentos_para_word(
         resultado_final, paragrafos, mapa_prompt_para_real
     )
+
+
+class ProblemaFormatacaoSchema(BaseModel):
+    paragrafo_id: int = Field(..., description="ID real do parágrafo com inconsistência.")
+    descricao: str = Field(..., description="Descrição objetiva do erro de formatação.")
+
+
+class RevisaoDecisionSchema(BaseModel):
+    decisao: Literal["APROVAR", "REFAZER_PONTUAL", "SINALIZAR_REVISAO"]
+    motivo: str = Field(..., description="Resumo objetivo da decisão.")
+    problemas: List[ProblemaFormatacaoSchema] = Field(default_factory=list)
+
+
+def revisar_formatacao_decision(
+    estado_paragrafos: List[Dict[str, Any]],
+    tipo_certidao: str,
+) -> Dict[str, Any]:
+    """
+    Revisa a formatação já aplicada no Word (negrito e caixa alta visíveis no texto)
+    e decide entre APROVAR, REFAZER_PONTUAL ou SINALIZAR_REVISAO.
+    """
+    gemini_api_key = os.environ.get("GEMINI_API_KEY")
+    if not gemini_api_key:
+        raise EnvironmentError("Defina a variável de ambiente GEMINI_API_KEY.")
+
+    gemini_client = genai.Client(api_key=gemini_api_key)
+    role_definitions = ROLE_DEFINITIONS_POR_TIPO.get(
+        tipo_certidao, ROLE_DEFINITIONS_TODAS
+    )
+
+    system_instruction = (
+        "Você é o revisor final (Decision) de formatação de certidões italianas.\n"
+        "Você receberá os parágrafos já formatados no Word (com o texto atual em maiúsculas/minúsculas "
+        "e a lista `bold_spans` indicando o que está em negrito).\n"
+        "Regras:\n"
+        "- APROVAR: se os nomes principais, datas, locais e títulos estiverem formatados corretamente.\n"
+        "- REFAZER_PONTUAL: se houver erro pontual corrigível (ex.: faltou negrito/maiúscula em um nome, data ou local específico).\n"
+        "- SINALIZAR_REVISAO: se houver ambiguidade grave ou erro que exija revisão humana.\n"
+        f"Roles esperadas para {tipo_certidao}:\n"
+        + "\n".join(f"- {k}: {v}" for k, v in role_definitions.items())
+    )
+
+    prompt = json.dumps({"paragraphs": estado_paragrafos}, ensure_ascii=False, indent=2)
+
+    response = gemini_client.models.generate_content(
+        model=GEMINI_FLASH_MODEL,
+        contents=prompt,
+        config=genai.types.GenerateContentConfig(
+            system_instruction=system_instruction,
+            temperature=GEMINI_TEMPERATURE,
+            response_mime_type="application/json",
+            response_schema=RevisaoDecisionSchema,
+        ),
+    )
+    return json.loads((response.text or "").strip())
+
+
+def corrigir_pontual_thinking(
+    paragrafos_problematicos: List[Dict[str, Any]],
+    problemas: List[Dict[str, Any]],
+    tipo_certidao: str,
+) -> Dict[str, Any]:
+    """
+    Analisa apenas os parágrafos problemáticos apontados pelo Decision
+    e retorna segmentos pontuais corrigidos para aplicação no Word.
+    """
+    gemini_api_key = os.environ.get("GEMINI_API_KEY")
+    if not gemini_api_key:
+        raise EnvironmentError("Defina a variável de ambiente GEMINI_API_KEY.")
+
+    gemini_client = genai.Client(api_key=gemini_api_key)
+    role_definitions = ROLE_DEFINITIONS_POR_TIPO.get(
+        tipo_certidao, ROLE_DEFINITIONS_TODAS
+    )
+
+    user_content, paragrafos_prompt, mapa_prompt_para_real = (
+        formatar_paragrafos_para_prompt(paragrafos_problematicos)
+    )
+
+    system_instruction = (
+        SYSTEM_PROMPT.format(
+            roles="\n".join(f"- {k}: {v}" for k, v in role_definitions.items())
+        )
+        + "\n\nATENÇÃO: Analise os problemas apontados pelo revisor e retorne APENAS os segmentos que precisam ser corrigidos/aplicados."
+    )
+
+    prompt = (
+        f"Problemas apontados:\n{json.dumps(problemas, ensure_ascii=False, indent=2)}\n\n"
+        f"Parágrafos:\n{user_content}"
+    )
+
+    response = gemini_client.models.generate_content(
+        model=GEMINI_FLASH_MODEL,
+        contents=prompt,
+        config=genai.types.GenerateContentConfig(
+            system_instruction=system_instruction,
+            temperature=GEMINI_TEMPERATURE,
+            response_mime_type="application/json",
+            response_schema=AnaliseDocumentoSchema,
+        ),
+    )
+
+    resultado = extrair_json_da_resposta(response.text or "")
+    resultado = validar_resposta(resultado, paragrafos_prompt, ROLE_DEFINITIONS_TODAS)
+    resultado = deduplicar_segmentos(resultado)
+    return traduzir_segmentos_para_word(
+        resultado, paragrafos_problematicos, mapa_prompt_para_real
+    )

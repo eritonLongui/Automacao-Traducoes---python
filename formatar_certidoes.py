@@ -7,11 +7,16 @@ import pythoncom
 from pathlib import Path
 
 from formatacao_config import ENTRADA_DIR, SAIDA_DIR, DEBUG_DIR
-from formatacao_ia import analisar_documento
+from formatacao_ia import (
+    analisar_documento,
+    revisar_formatacao_decision,
+    corrigir_pontual_thinking,
+)
 from formatacao_leitor_word import (
     abrir_word,
     abrir_documento,
     extrair_paragrafos_corpo,
+    extrair_estado_formatacao_corpo,
     localizar_faixa_corpo,
     iter_docx_files,
 )
@@ -19,8 +24,12 @@ from formatacao_aplicador import (
     resetar_formatacao_range,
     aplicar_segmentos,
     aplicar_formatacoes_gerais,
+    aplicar_destaque_amarelo,
     replace_final_date,
 )
+from conferencia_dados_ia import conferir_dados_original_vs_traducao
+
+MAX_CICLOS_REVISAO = 2
 
 
 def deve_ignorar_formatacao(nome_arquivo: str) -> bool:
@@ -110,6 +119,28 @@ def caminho_saida_sem_formatacao(
     return destino_dir / f"{arquivo_entrada.stem} _sem_formatacao.docx"
 
 
+def caminho_saida_revisar(
+    arquivo_entrada: Path,
+    entrada_base: Path,
+    saida_base: Path,
+) -> Path:
+    rel = arquivo_entrada.relative_to(entrada_base)
+    destino_dir = saida_base / rel.parent
+    destino_dir.mkdir(parents=True, exist_ok=True)
+    return destino_dir / f"{arquivo_entrada.stem} _revisar.docx"
+
+
+def caminho_saida_concluidos(
+    arquivo_entrada: Path,
+    entrada_base: Path,
+    saida_base: Path,
+) -> Path:
+    rel = arquivo_entrada.relative_to(entrada_base)
+    destino_dir = saida_base / rel.parent / "concluidos"
+    destino_dir.mkdir(parents=True, exist_ok=True)
+    return destino_dir / f"{arquivo_entrada.stem}.docx"
+
+
 def caminho_debug(
     arquivo_entrada: Path,
     entrada_base: Path,
@@ -145,22 +176,54 @@ def processar_arquivo(
     entrada_base: Path,
     saida_base: Path,
     debug_base: Path,
-) -> None:
+    pdf_original: Path | None = None,
+) -> dict:
+    """
+    Processa um arquivo .docx e retorna metadados de resultado:
+    {"status": "aprovado" | "revisar" | "concluido", "pdf_original": Path | None}
+    """
     out_path = caminho_saida(arquivo, entrada_base, saida_base)
+    out_revisar = caminho_saida_revisar(arquivo, entrada_base, saida_base)
     out_fallback = caminho_saida_sem_formatacao(arquivo, entrada_base, saida_base)
     debug_path = caminho_debug(arquivo, entrada_base, debug_base)
 
-    if out_path.exists():
-        out_path.unlink()
-    if out_fallback.exists():
-        out_fallback.unlink()
+    for p in (out_path, out_revisar, out_fallback):
+        if p.exists():
+            p.unlink()
 
     if deve_ignorar_formatacao(arquivo.name):
         print(f"\n========== {arquivo.name} ==========")
-        print(f"Prefixo PR/CNN detectado: copiando sem formatação para {out_path.name}")
-        shutil.copy2(arquivo, out_path)
-        print(f"OK: {out_path.name}")
-        return
+        if pdf_original is None:
+            print(f"Prefixo PR/CNN sem original pareado: copiando para {out_path.name}")
+            shutil.copy2(arquivo, out_path)
+            return {"status": "aprovado", "pdf_original": None}
+
+        doc = None
+        try:
+            doc = abrir_documento(word, arquivo, read_only=False)
+            faixa = localizar_faixa_corpo(doc)
+            corpo_range = doc.Range(faixa["start_char"], faixa["end_char"])
+            paragrafos = extrair_paragrafos_corpo(doc)
+
+            print("Conferindo dados (Original PDF vs Tradução)...")
+            conf = conferir_dados_original_vs_traducao(pdf_original, paragrafos)
+            if conf["aprovado"]:
+                out_concluido = caminho_saida_concluidos(arquivo, entrada_base, saida_base)
+                doc.SaveAs2(str(out_concluido), FileFormat=16)
+                print(f"OK (concluido): {out_concluido.name}")
+                return {"status": "concluido", "pdf_original": pdf_original}
+            else:
+                trechos = [d["trecho_traducao"] for d in conf["divergencias"] if d.get("trecho_traducao")]
+                aplicar_destaque_amarelo(doc, trechos, corpo_range=corpo_range)
+                doc.SaveAs2(str(out_revisar), FileFormat=16)
+                print(f"REVISAR DADOS (amarelo aplicado): {out_revisar.name}")
+                return {"status": "revisar", "pdf_original": pdf_original}
+        finally:
+            if doc is not None:
+                try:
+                    doc.Close(False)
+                except Exception:
+                    pass
 
     doc = None
 
@@ -182,6 +245,16 @@ def processar_arquivo(
         )
 
         print(f"\n========== {arquivo.name} ==========")
+
+        tem_divergencia_dados = False
+        if pdf_original is not None:
+            print("Conferindo dados (Original PDF vs Tradução)...")
+            conf = conferir_dados_original_vs_traducao(pdf_original, paragrafos)
+            if not conf["aprovado"]:
+                tem_divergencia_dados = True
+                trechos = [d["trecho_traducao"] for d in conf["divergencias"] if d.get("trecho_traducao")]
+                aplicar_destaque_amarelo(doc, trechos, corpo_range=corpo_range)
+                print(f"  [!] {len(trechos)} divergência(s) destacada(s) em amarelo.")
 
         analise = analisar_documento(
             paragrafos,
@@ -206,14 +279,54 @@ def processar_arquivo(
 
         aplicar_segmentos(doc, analise["segments"])
 
+        precisa_revisar_formatacao = False
+        sugestoes_anteriores = set()
+
+        for ciclo in range(1, MAX_CICLOS_REVISAO + 1):
+            estado = extrair_estado_formatacao_corpo(doc)
+            revisao = revisar_formatacao_decision(estado, tipo_certidao)
+            decisao = revisao.get("decisao", "SINALIZAR_REVISAO")
+            print(f"  [Decision ciclo {ciclo}] {decisao}: {revisao.get('motivo', '')}")
+
+            if decisao == "APROVAR":
+                break
+
+            if decisao == "SINALIZAR_REVISAO" or ciclo == MAX_CICLOS_REVISAO:
+                precisa_revisar_formatacao = True
+                break
+
+            # REFAZER_PONTUAL -> aciona Thinking apenas nos parágrafos problemáticos
+            ids_prob = {p["paragrafo_id"] for p in revisao.get("problemas", [])}
+            paragrafos_prob = [p for p in paragrafos if p["id"] in ids_prob] or paragrafos
+            correcao = corrigir_pontual_thinking(
+                paragrafos_prob, revisao.get("problemas", []), tipo_certidao
+            )
+            novas_chaves = {
+                (s["paragraph"], s["start"], s["end"], s["role"])
+                for s in correcao.get("segments", [])
+            }
+            if not novas_chaves or novas_chaves.issubset(sugestoes_anteriores):
+                precisa_revisar_formatacao = True
+                break
+
+            sugestoes_anteriores.update(novas_chaves)
+            aplicar_segmentos(doc, correcao["segments"])
+
         replace_final_date(doc)
 
-        doc.SaveAs2(str(out_path), FileFormat=16)
+        destino_final = (
+            out_revisar
+            if (tem_divergencia_dados or precisa_revisar_formatacao)
+            else out_path
+        )
+        doc.SaveAs2(str(destino_final), FileFormat=16)
 
         if out_fallback.exists():
             out_fallback.unlink()
 
-        print(f"OK: {out_path.name}")
+        status = "revisar" if (tem_divergencia_dados or precisa_revisar_formatacao) else "aprovado"
+        print(f"OK ({status}): {destino_final.name}")
+        return {"status": status, "pdf_original": pdf_original}
 
     except Exception:
         salvar_saida_nao_formatada(arquivo, out_fallback)

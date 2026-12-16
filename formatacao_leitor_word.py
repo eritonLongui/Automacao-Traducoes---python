@@ -84,6 +84,50 @@ def extrair_paragrafos(doc) -> List[Dict[str, Any]]:
     return paragrafos
 
 
+def extrair_estado_formatacao_corpo(doc) -> List[Dict[str, Any]]:
+    """
+    Extrai os parágrafos do corpo junto com os trechos atualmente em negrito
+    para inspeção pós-aplicação pelo modelo Decision.
+    """
+    faixa = localizar_faixa_corpo(doc)
+    estado = []
+
+    for i in faixa["paragraph_ids"]:
+        p = doc.Paragraphs(i)
+        texto = sanitize_word_text(p.Range.Text).strip()
+        if not texto:
+            continue
+
+        bold_spans: List[str] = []
+        atual: List[str] = []
+        for word_rng in p.Range.Words:
+            w_txt = sanitize_word_text(word_rng.Text)
+            if not w_txt:
+                continue
+            if bool(word_rng.Font.Bold):
+                atual.append(w_txt)
+            else:
+                if atual:
+                    trecho = "".join(atual).strip()
+                    if trecho:
+                        bold_spans.append(trecho)
+                    atual = []
+        if atual:
+            trecho = "".join(atual).strip()
+            if trecho:
+                bold_spans.append(trecho)
+
+        estado.append(
+            {
+                "id": i,
+                "text": texto,
+                "bold_spans": bold_spans,
+            }
+        )
+
+    return estado
+
+
 def localizar_faixa_corpo(doc) -> Dict[str, Any]:
     """
     Localiza o corpo útil da certidão:
@@ -182,3 +226,47 @@ def extrair_paragrafos_corpo(doc) -> List[Dict[str, Any]]:
         )
 
     return paragrafos
+
+
+def extrair_estado_formatacao_corpo(doc) -> List[Dict[str, Any]]:
+    """
+    Extrai os parágrafos do corpo junto com os trechos atualmente em negrito
+    para inspeção pós-aplicação pelo modelo Decision.
+    """
+    faixa = localizar_faixa_corpo(doc)
+    estado = []
+
+    for i in faixa["paragraph_ids"]:
+        p = doc.Paragraphs(i)
+        texto = sanitize_word_text(p.Range.Text).strip()
+        if not texto:
+            continue
+
+        bold_spans: List[str] = []
+        atual: List[str] = []
+        for word_rng in p.Range.Words:
+            w_txt = sanitize_word_text(word_rng.Text)
+            if not w_txt:
+                continue
+            if bool(word_rng.Font.Bold):
+                atual.append(w_txt)
+            else:
+                if atual:
+                    trecho = "".join(atual).strip()
+                    if trecho:
+                        bold_spans.append(trecho)
+                    atual = []
+        if atual:
+            trecho = "".join(atual).strip()
+            if trecho:
+                bold_spans.append(trecho)
+
+        estado.append(
+            {
+                "id": i,
+                "text": texto,
+                "bold_spans": bold_spans,
+            }
+        )
+
+    return estado
