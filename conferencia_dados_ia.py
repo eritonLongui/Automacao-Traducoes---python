@@ -21,6 +21,7 @@ from formatacao_config import (
     GEMINI_FLASH_MODEL,
     GEMINI_TEMPERATURE,
 )
+from formatacao_ia import chamar_gemini_com_retry
 from formatacao_leitor_word import normalizar_texto_para_analise
 
 load_dotenv()
@@ -106,27 +107,20 @@ def conferir_dados_original_vs_traducao(
     )
 
     modelos = [GEMINI_FLASH_MODEL, GEMINI_3_FLASH_MODEL]
-    ultimo_erro = None
-
-    for modelo in modelos:
-        try:
-            response = client.models.generate_content(
-                model=modelo,
-                contents=contents,
-                config=types.GenerateContentConfig(
-                    system_instruction=SYSTEM_PROMPT_CONFERENCIA,
-                    temperature=GEMINI_TEMPERATURE,
-                    response_mime_type="application/json",
-                    response_schema=ConferenciaDadosSchema,
-                ),
-            )
-            dados = json.loads((response.text or "").strip())
-            return {
-                "aprovado": bool(dados.get("aprovado", False)),
-                "divergencias": dados.get("divergencias", []),
-            }
-        except Exception as exc:
-            ultimo_erro = exc
-            continue
-
-    raise RuntimeError(f"Falha na conferência de dados ({pdf_original.name}): {ultimo_erro}")
+    response = chamar_gemini_com_retry(
+        gemini_client=client,
+        modelos=modelos,
+        contents=contents,
+        config=types.GenerateContentConfig(
+            system_instruction=SYSTEM_PROMPT_CONFERENCIA,
+            temperature=GEMINI_TEMPERATURE,
+            response_mime_type="application/json",
+            response_schema=ConferenciaDadosSchema,
+        ),
+        contexto=f"Conferência de Dados ({pdf_original.name})",
+    )
+    dados = json.loads((response.text or "").strip())
+    return {
+        "aprovado": bool(dados.get("aprovado", False)),
+        "divergencias": dados.get("divergencias", []),
+    }

@@ -12,7 +12,6 @@ from pathlib import Path
 
 import pythoncom
 
-from formatacao_aplicador import _formatar_ocorrencias
 from formatacao_config import ENTRADA_DIR
 from formatacao_leitor_word import (
     abrir_documento,

@@ -224,6 +224,10 @@ def processar_arquivo(
                 doc.SaveAs2(str(out_revisar), FileFormat=16)
                 print(f"REVISAR DADOS (amarelo aplicado): {out_revisar.name}")
                 return {"status": "revisar", "pdf_original": pdf_original}
+        except Exception:
+            salvar_saida_nao_formatada(arquivo, out_fallback)
+            print(f"FALHA em PR/CNN: {arquivo.name} -> salvo sem formatação em {out_fallback.name}")
+            raise
         finally:
             if doc is not None:
                 try:

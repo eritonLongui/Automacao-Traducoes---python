@@ -317,6 +317,57 @@ def interseccionar_resultados(
     return {"segments": segmentos_finais}
 
 
+def chamar_gemini_com_retry(
+    gemini_client: genai.Client,
+    modelos: List[str],
+    contents: Any,
+    config: genai.types.GenerateContentConfig,
+    contexto: str = "IA",
+    max_tentativas_por_modelo: int = 3,
+):
+    """
+    Executa generate_content com fallback entre modelos, backoff para 429/503
+    e log explícito de erros no terminal.
+    """
+    ultimo_erro: Exception | None = None
+
+    for modelo in modelos:
+        for tentativa in range(1, max_tentativas_por_modelo + 1):
+            try:
+                return gemini_client.models.generate_content(
+                    model=modelo,
+                    contents=contents,
+                    config=config,
+                )
+            except Exception as exc:
+                ultimo_erro = exc
+                err_msg = str(exc)
+                eh_cota_ou_instabilidade = any(
+                    cod in err_msg
+                    for cod in ("429", "RESOURCE_EXHAUSTED", "503", "UNAVAILABLE")
+                )
+                if eh_cota_ou_instabilidade and tentativa < max_tentativas_por_modelo:
+                    m_wait = re.search(
+                        r"retry in (\d+(?:\.\d+)?)s", err_msg, flags=re.IGNORECASE
+                    )
+                    wait_s = float(m_wait.group(1)) + 2.0 if m_wait else 3.0 * tentativa
+                    print(
+                        f"      [!] {contexto} ({modelo}, tentativa {tentativa}): cota/indisponibilidade. Aguardando {wait_s:.1f}s...",
+                        flush=True,
+                    )
+                    time.sleep(wait_s)
+                    continue
+
+                print(
+                    f"      [!] Erro em {contexto} ({modelo}, tentativa {tentativa}): {exc}",
+                    flush=True,
+                )
+                if tentativa < max_tentativas_por_modelo:
+                    time.sleep(1.5)
+
+    raise RuntimeError(f"Falha em {contexto} após tentar {modelos}: {ultimo_erro}")
+
+
 def _analisar_rodada(
     paragrafos: List[Dict[str, Any]],
     gemini_client: genai.Client,
@@ -347,16 +398,18 @@ def _analisar_rodada(
 
     for tentativa in range(1, 4):
         content = ""
+        modelo_atual = (
+            GEMINI_FLASH_LITE_MODEL
+            if tentativa == 1
+            else GEMINI_FLASH_MODEL
+            if tentativa == 2
+            else GEMINI_3_FLASH_MODEL
+        )
 
         try:
-            response = gemini_client.models.generate_content(
-                model=(
-                    GEMINI_FLASH_LITE_MODEL
-                    if tentativa == 1
-                    else GEMINI_FLASH_MODEL
-                    if tentativa == 2
-                    else GEMINI_3_FLASH_MODEL
-                ),
+            response = chamar_gemini_com_retry(
+                gemini_client=gemini_client,
+                modelos=[modelo_atual],
                 contents=prompt_gemini,
                 config=genai.types.GenerateContentConfig(
                     system_instruction=system_instruction,
@@ -364,9 +417,15 @@ def _analisar_rodada(
                     response_mime_type="application/json",
                     response_schema=AnaliseDocumentoSchema,
                 ),
+                contexto=f"Formatação rodada {rodada}",
+                max_tentativas_por_modelo=2,
             )
             content = response.text or ""
-        except Exception:
+        except Exception as exc:
+            print(
+                f"      [Rodada {rodada}, tentativa {tentativa} falhou: {exc}]",
+                flush=True,
+            )
             content = ""
 
         if debug_base and nome_documento:
@@ -493,8 +552,9 @@ def revisar_formatacao_decision(
 
     prompt = json.dumps({"paragraphs": estado_paragrafos}, ensure_ascii=False, indent=2)
 
-    response = gemini_client.models.generate_content(
-        model=GEMINI_FLASH_MODEL,
+    response = chamar_gemini_com_retry(
+        gemini_client=gemini_client,
+        modelos=[GEMINI_FLASH_MODEL, GEMINI_3_FLASH_MODEL],
         contents=prompt,
         config=genai.types.GenerateContentConfig(
             system_instruction=system_instruction,
@@ -502,6 +562,7 @@ def revisar_formatacao_decision(
             response_mime_type="application/json",
             response_schema=RevisaoDecisionSchema,
         ),
+        contexto="Revisão Decision",
     )
     return json.loads((response.text or "").strip())
 
@@ -540,8 +601,9 @@ def corrigir_pontual_thinking(
         f"Parágrafos:\n{user_content}"
     )
 
-    response = gemini_client.models.generate_content(
-        model=GEMINI_FLASH_MODEL,
+    response = chamar_gemini_com_retry(
+        gemini_client=gemini_client,
+        modelos=[GEMINI_FLASH_MODEL, GEMINI_3_FLASH_MODEL],
         contents=prompt,
         config=genai.types.GenerateContentConfig(
             system_instruction=system_instruction,
@@ -549,6 +611,7 @@ def corrigir_pontual_thinking(
             response_mime_type="application/json",
             response_schema=AnaliseDocumentoSchema,
         ),
+        contexto="Correção Thinking",
     )
 
     resultado = extrair_json_da_resposta(response.text or "")
