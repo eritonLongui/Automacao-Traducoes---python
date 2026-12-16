@@ -98,7 +98,7 @@ numerar_traducoes.py:
 - **Critério de aceite:** `formatacao_ia.py` executa 1 chamada retornando JSON validado por Schema; `nomear_certidoes_ocr.py` reconhece `CN`, `CC`, `CO`, `CNN` e `PR` via Schema.
 
 ### Etapa 2 — Isolamento de Originais no `solicitar_mauri.py` e Consolidação/Nomeação para `./divididos`
-- **Status:** `[ ]` Pendente
+- **Status:** `[x]` Concluída
 - **Arquivos:** `solicitar_mauri.py`, `nomear_certidoes_ocr.py` (ou novo módulo auxiliar de orquestração de originais)
 - **O que fazer:**
   - Atualizar `discover_mauri_tasks()` em `solicitar_mauri.py` para ignorar PDFs dentro de subpastas `TRADUCAO_ANALISE_processual` e `originais` (case-insensitive).

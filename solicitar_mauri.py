@@ -123,8 +123,13 @@ def discover_mauri_tasks(base_dir: Path) -> list[tuple[Path, str, list[Path]]]:
         family_name = _split_family_token(item.name)
 
         # Procura PDFs diretamente na pasta da família ou em subpasta 'mauri'
+        # Ignora subpastas de originais ('originais' e 'TRADUCAO_ANALISE_processual')
+        pastas_ignoradas = {"originais", "traducao_analise_processual"}
         pdf_files = []
         for f in item.rglob("*.pdf"):
+            partes_rel = {p.lower() for p in f.relative_to(item).parts[:-1]}
+            if partes_rel & pastas_ignoradas:
+                continue
             if (
                 f.is_file()
                 and not f.name.startswith("~$")

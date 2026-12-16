@@ -169,9 +169,10 @@ def analisar_pdf_inteiro_em_uma_chamada(
     raise RuntimeError("Falha ao analisar PDF completo na API do Gemini.")
 
 
-def fatiar_pdf_unico(pdf_path: Path):
+def fatiar_pdf_unico(pdf_path: Path, destino_dir: Path | None = None):
     """
     Recebe o resultado da chamada única do Fluxo 2 e realiza o fatiamento físico via PyMuPDF.
+    Se `destino_dir` for informado, salva os arquivos diretamente nele.
     """
     certidoes_meta = analisar_pdf_inteiro_em_uma_chamada(pdf_path)
 
@@ -183,9 +184,13 @@ def fatiar_pdf_unico(pdf_path: Path):
     doc_original = fitz.open(pdf_path)
     total_paginas = len(doc_original)
 
-    # Pasta de destino em /saida com o nome do PDF original sem extensão
-    nome_pasta_saida = pdf_path.stem
-    pasta_destino = SAIDA_DIR / nome_pasta_saida
+    # Pasta de destino: usa destino_dir se informado, senão /saida/<nome_do_pdf>
+    if destino_dir is not None:
+        pasta_destino = destino_dir
+        nome_pasta_saida = destino_dir.name
+    else:
+        nome_pasta_saida = pdf_path.stem
+        pasta_destino = SAIDA_DIR / nome_pasta_saida
     pasta_destino.mkdir(parents=True, exist_ok=True)
 
     print(
