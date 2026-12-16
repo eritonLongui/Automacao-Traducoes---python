@@ -89,7 +89,7 @@ numerar_traducoes.py:
 > Marcar `[x]` conforme cada etapa for implementada e testada.
 
 ### Etapa 1 — Structured Outputs (Schemas Pydantic) e Remoção da Dupla Execução
-- **Status:** `[ ]` Pendente
+- **Status:** `[x]` Concluída
 - **Arquivos:** `formatacao_config.py`, `formatacao_ia.py`, `nomear_certidoes_ocr.py`
 - **O que fazer:**
   - Criar modelos Pydantic para extração de segmentos (`SegmentoSchema`, `AnaliseDocumentoSchema` com validação de roles) e usar `response_mime_type="application/json"` + `response_schema` no `google.genai`.

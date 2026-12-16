@@ -5,11 +5,13 @@ import json
 import time
 import shutil
 from pathlib import Path
+from typing import List, Literal
 
 import fitz  # PyMuPDF para fatiamento ultrarrápido sem perda de qualidade
 from dotenv import load_dotenv
 from google import genai
 from google.genai import types
+from pydantic import BaseModel, Field
 
 load_dotenv()
 
@@ -34,6 +36,28 @@ client = genai.Client(api_key=GEMINI_API_KEY) if GEMINI_API_KEY else genai.Clien
 # Modelos específicos por fluxo
 MODELO_FLUXO_2_ARQUIVO_UNICO = "gemini-3.5-flash"
 MODELO_FLUXO_1_PASTA_CERTIDOES = "gemini-3.1-flash-lite"
+
+
+TipoDocLiteral = Literal["NASCIMENTO", "CASAMENTO", "OBITO", "CNN", "PROCURACAO"]
+PrefixoDocLiteral = Literal["CN", "CC", "CO", "CNN", "PR"]
+
+
+class CertidaoUnicaSchema(BaseModel):
+    tipo: TipoDocLiteral
+    prefixo: PrefixoDocLiteral
+    nome: str = Field(..., description="Nome completo em MAIÚSCULAS conforme regras.")
+
+
+class CertidaoFatiadaSchema(BaseModel):
+    pagina_inicio: int
+    pagina_fim: int
+    tipo: TipoDocLiteral
+    prefixo: PrefixoDocLiteral
+    nome: str = Field(..., description="Nome completo em MAIÚSCULAS conforme regras.")
+
+
+class ListaCertidoesSchema(BaseModel):
+    certidoes: List[CertidaoFatiadaSchema] = Field(default_factory=list)
 
 
 def safe_filename(name: str) -> str:
@@ -85,32 +109,21 @@ def analisar_pdf_inteiro_em_uma_chamada(
             )
 
     prompt_analise_total = f"""
-    Você é um especialista em certidões cartorárias brasileiras (Nascimento, Casamento e Óbito).
+    Você é um especialista em certidões e documentos cartorários brasileiros (Nascimento, Casamento, Óbito, CNN e Procuração).
     Analise todas as {total_pages} páginas deste arquivo PDF fornecido acima.
-    Identifique a localização de TODAS as certidões presentes no documento.
+    Identifique a localização de TODOS os documentos/certidões presentes no arquivo.
 
-    Responda EXCLUSIVAMENTE um JSON com uma lista contendo cada certidão encontrada:
-
-    {{
-      "certidoes": [
-        {{
-          "pagina_inicio": 1,
-          "pagina_fim": 1,
-          "tipo": "NASCIMENTO" | "CASAMENTO" | "OBITO",
-          "prefixo": "CN" | "CC" | "CO",
-          "nome": "NOME DO REGISTRADO OU CONJUGES"
-        }}
-      ]
-    }}
+    Responda EXCLUSIVAMENTE um JSON seguindo o schema definido com a lista "certidoes".
 
     Regras Importantes:
     1. "pagina_inicio" e "pagina_fim" devem ser os números reais das páginas (base 1 a {total_pages}).
-    2. Garanta que TODAS as páginas (de 1 a {total_pages}) pertençam a alguma certidão (sem lacunas).
+    2. Garanta que TODAS as páginas (de 1 a {total_pages}) pertençam a algum documento (sem lacunas).
     3. Para NASCIMENTO: prefixo "CN", nome é NOME COMPLETO DO REGISTRADO.
     4. Para CASAMENTO: prefixo "CC", nome deve ser "NOME DO CONJUGE 1 e NOME DO CONJUGE 2".
     5. Para OBITO: prefixo "CO", nome é NOME COMPLETO DO FALECIDO.
-    6. Nomes sempre em MAIÚSCULAS.
-    7. Retorne APENAS o JSON estruturado.
+    6. Para CNN (Certidão Negativa de Naturalização): prefixo "CNN", nome é o NOME DE QUEM ESTÁ SENDO PESQUISADO (incluindo suas variações, se houver no documento).
+    7. Para PROCURACAO: prefixo "PR", nome é o NOME DO REQUERENTE OU REQUERENTES (podendo ser um requerente maior, um maior e seu(s) filho(a)(s), ou somente o requerente menor).
+    8. Nomes sempre em MAIÚSCULAS.
     """
 
     contents.append(prompt_analise_total)
@@ -121,7 +134,9 @@ def analisar_pdf_inteiro_em_uma_chamada(
                 model=MODELO_FLUXO_2_ARQUIVO_UNICO,
                 contents=contents,
                 config=types.GenerateContentConfig(
-                    temperature=0, response_mime_type="application/json"
+                    temperature=0,
+                    response_mime_type="application/json",
+                    response_schema=ListaCertidoesSchema,
                 ),
             )
             dados = json.loads(response.text.strip())
@@ -263,18 +278,14 @@ def processar_pasta_certidoes():
             doc.close()
 
             prompt = """
-            Analise a certidão fornecida e retorne estritamente um JSON:
-            {
-              "tipo": "NASCIMENTO" | "CASAMENTO" | "OBITO",
-              "prefixo": "CN" | "CC" | "CO",
-              "nome": "NOME COMPLETO"
-            }
+            Analise o documento/certidão fornecido e retorne estritamente um JSON seguindo o schema definido.
             Regras:
             1. NASCIMENTO: prefixo "CN", nome é NOME COMPLETO DO REGISTRADO.
             2. CASAMENTO: prefixo "CC", nome é "NOME DO CONJUGE 1 e NOME DO CONJUGE 2".
             3. OBITO: prefixo "CO", nome é NOME COMPLETO DO FALECIDO.
-            4. Nomes em MAIÚSCULAS.
-            5. Retorne APENAS o JSON válido.
+            4. CNN (Certidão Negativa de Naturalização): prefixo "CNN", nome é o NOME DE QUEM ESTÁ SENDO PESQUISADO (e suas variações, se houver no documento).
+            5. PROCURACAO: prefixo "PR", nome é o NOME DO REQUERENTE OU REQUERENTES (podendo ser um requerente maior, um maior e seu(s) filho(a)(s), ou somente o requerente menor).
+            6. Nomes sempre em MAIÚSCULAS.
             """
 
             if len(texto_nativo) > 50:
@@ -292,7 +303,9 @@ def processar_pasta_certidoes():
                 model=MODELO_FLUXO_1_PASTA_CERTIDOES,
                 contents=contents,
                 config=types.GenerateContentConfig(
-                    temperature=0, response_mime_type="application/json"
+                    temperature=0,
+                    response_mime_type="application/json",
+                    response_schema=CertidaoUnicaSchema,
                 ),
             )
 

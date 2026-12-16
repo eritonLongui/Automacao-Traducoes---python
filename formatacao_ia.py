@@ -4,10 +4,11 @@ import re
 import time
 import unicodedata
 from pathlib import Path
-from typing import List, Dict, Any, Tuple
+from typing import List, Dict, Any, Tuple, Literal
 
 from google import genai
 from dotenv import load_dotenv
+from pydantic import BaseModel, Field
 
 from formatacao_config import (
     GEMINI_FLASH_LITE_MODEL,
@@ -22,6 +23,19 @@ from formatacao_config import (
 from formatacao_leitor_word import normalizar_texto_para_analise
 
 load_dotenv()
+
+
+class SegmentoSchema(BaseModel):
+    id: int = Field(..., description="ID numérico do parágrafo.")
+    text: str = Field(..., description="Trecho literal exato encontrado no parágrafo.")
+    role: str = Field(..., description="Role de formatação atribuída ao trecho.")
+
+
+class AnaliseDocumentoSchema(BaseModel):
+    segments: List[SegmentoSchema] = Field(
+        default_factory=list,
+        description="Lista de segmentos identificados para formatação.",
+    )
 
 
 def formatar_paragrafos_para_prompt(
@@ -347,6 +361,8 @@ def _analisar_rodada(
                 config=genai.types.GenerateContentConfig(
                     system_instruction=system_instruction,
                     temperature=GEMINI_TEMPERATURE,
+                    response_mime_type="application/json",
+                    response_schema=AnaliseDocumentoSchema,
                 ),
             )
             content = response.text or ""
@@ -416,8 +432,8 @@ def analisar_documento(
     if role_definitions is None:
         raise ValueError(f"Tipo de certidão inválido: {tipo_certidao}")
 
-    print("Analisando documento - rodada 1...")
-    resultado_1 = _analisar_rodada(
+    print("Analisando documento (passagem única com Schema)...")
+    resultado_final = _analisar_rodada(
         paragrafos,
         gemini_client=gemini_client,
         debug_base=debug_base,
@@ -426,20 +442,8 @@ def analisar_documento(
         role_definitions=role_definitions,
     )
 
-    print("Analisando documento - rodada 2...")
-    resultado_2 = _analisar_rodada(
-        paragrafos,
-        gemini_client=gemini_client,
-        debug_base=debug_base,
-        nome_documento=nome_documento,
-        rodada=2,
-        role_definitions=role_definitions,
-    )
-
-    resultado_final = interseccionar_resultados(resultado_1, resultado_2)
-
     if not resultado_final["segments"]:
-        raise ValueError("Nenhum segmento coincidiu nas duas análises.")
+        raise ValueError("Nenhum segmento foi identificado na análise.")
 
     _, _, mapa_prompt_para_real = formatar_paragrafos_para_prompt(paragrafos)
     return traduzir_segmentos_para_word(
