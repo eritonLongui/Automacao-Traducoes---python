@@ -138,7 +138,7 @@ numerar_traducoes.py:
 - **Critério de aceite:** O loop executa correção pontual quando necessário, respeita o limite máximo de ciclos e gera ` _revisar.docx` apenas quando há pendência real.
 
 ### Etapa 6 — Consolidação de Saída, Filtro em `numerar_traducoes.py` e Atualização do `executar fluxo completo.bat`
-- **Status:** `[ ]` Pendente
+- **Status:** `[x]` Concluída
 - **Arquivos:** `formatar_certidoes.py`, `numerar_traducoes.py`, `executar fluxo completo.bat`, `setup.bat`
 - **O que fazer:**
   - Gerar `./saida/<Familia>/ORIGINAIS <Nome da Familia>.pdf` reunindo os originais da família, excluindo os de `PR`/`CNN` movidos para `concluidos/`.

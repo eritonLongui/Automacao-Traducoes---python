@@ -3,8 +3,14 @@ import json
 import shutil
 import subprocess
 import re
+import fitz
 import pythoncom
 from pathlib import Path
+
+from originais_utils import (
+    consolidar_e_nomear_originais,
+    parear_originais_e_traducoes,
+)
 
 from formatacao_config import ENTRADA_DIR, SAIDA_DIR, DEBUG_DIR
 from formatacao_ia import (
@@ -497,22 +503,69 @@ def main():
             if not arquivos:
                 print(f"Nenhum .docx encontrado em: {entrada_trabalho}")
             else:
-                for arquivo in arquivos:
-                    try:
-                        processar_arquivo(
-                            word,
-                            arquivo.resolve(),
-                            entrada_raiz,
-                            saida_base,
-                            debug_base,
+                pastas_familias = sorted(
+                    {a.parent for a in arquivos},
+                    key=lambda p: p.name.lower(),
+                )
+                for pasta_familia in pastas_familias:
+                    consolidar_e_nomear_originais(pasta_familia)
+                    pares, pdfs_sem_par = parear_originais_e_traducoes(pasta_familia)
+
+                    for pdf_extra in pdfs_sem_par:
+                        print(
+                            f"  [AVISO] Original sem tradução correspondente: {pdf_extra.name}"
                         )
 
-                        total_processadas += 1
-                        print()
-                    except Exception as e:
-                        erros += 1
-                        print(f"ERRO em {arquivo.name}: {e}")
-                        print()
+                    pdfs_para_consolidar: list[Path] = list(pdfs_sem_par)
+
+                    for arquivo, pdf_orig in pares:
+                        if pdf_orig is None:
+                            print(
+                                f"  [AVISO] Tradução sem original correspondente: {arquivo.name}"
+                            )
+                        try:
+                            res = processar_arquivo(
+                                word,
+                                arquivo.resolve(),
+                                entrada_raiz,
+                                saida_base,
+                                debug_base,
+                                pdf_original=pdf_orig,
+                            )
+                            if (
+                                pdf_orig is not None
+                                and res.get("status") != "concluido"
+                            ):
+                                pdfs_para_consolidar.append(pdf_orig)
+
+                            total_processadas += 1
+                            print()
+                        except Exception as e:
+                            erros += 1
+                            print(f"ERRO em {arquivo.name}: {e}")
+                            print()
+
+                    # Gera PDF único de originais na saída (sem PR/CNN concluídos)
+                    if pdfs_para_consolidar:
+                        rel_familia = pasta_familia.relative_to(entrada_raiz)
+                        nome_familia = pasta_familia.name
+                        destino_pdf = (
+                            saida_base
+                            / rel_familia
+                            / f"ORIGINAIS {nome_familia}.pdf"
+                        )
+                        destino_pdf.parent.mkdir(parents=True, exist_ok=True)
+                        doc_out = fitz.open()
+                        try:
+                            for p_pdf in pdfs_para_consolidar:
+                                with fitz.open(p_pdf) as src:
+                                    doc_out.insert_pdf(src)
+                            doc_out.save(destino_pdf)
+                            print(
+                                f"  [V] Originais consolidados em: {destino_pdf.name}"
+                            )
+                        finally:
+                            doc_out.close()
 
         if args.limpar_lote:
             if not args.lote:

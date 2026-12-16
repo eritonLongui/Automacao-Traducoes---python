@@ -36,6 +36,19 @@ if "%TEM_FAMILIA%"=="0" (
 
 echo.
 echo ===================================
+echo Executando formatar_cnn.py...
+echo ===================================
+python formatar_cnn.py
+
+if errorlevel 1 (
+    echo.
+    echo Ocorreu um erro ao executar formatar_cnn.py.
+    pause
+    exit /b 1
+)
+
+echo.
+echo ===================================
 echo Executando formatar_certidoes.py...
 echo ===================================
 python formatar_certidoes.py

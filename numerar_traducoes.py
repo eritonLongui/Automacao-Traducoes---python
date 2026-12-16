@@ -302,6 +302,8 @@ def discover_documents(base_dir: Path) -> list[Path]:
             continue
         if path.name.startswith("~$"):
             continue
+        if path.stem.strip().lower().endswith("_revisar"):
+            continue
         if path.suffix.lower() in SUPPORTED_EXTENSIONS:
             docs.append(path)
     return sorted(docs, key=lambda p: relative_display_path(p, base_dir).casefold())
