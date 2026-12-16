@@ -67,17 +67,31 @@ Se houver divergência, retorne aprovado=false e preencha divergencias com o tre
 def _extrair_conteudo_pdf(pdf_path: Path) -> List[Any]:
     """Extrai texto nativo ou renderiza páginas em PNG para PDFs escaneados."""
     contents: List[Any] = []
-    with fitz.open(pdf_path) as doc:
-        for i, page in enumerate(doc):
-            texto = page.get_text("text").strip()
-            contents.append(f"--- ORIGINAL PÁGINA {i + 1} ---")
-            if len(texto) > 50:
-                contents.append(texto)
-            else:
-                pix = page.get_pixmap(dpi=150)
-                contents.append(
-                    types.Part.from_bytes(data=pix.tobytes("png"), mime_type="image/png")
-                )
+    try:
+        with fitz.open(pdf_path) as doc:
+            if doc.is_encrypted and not doc.authenticate(""):
+                raise ValueError(f"PDF protegido por senha: {pdf_path.name}")
+            total_pags = len(doc)
+            if total_pags == 0:
+                raise ValueError(f"PDF vazio: {pdf_path.name}")
+            print(
+                f"  [Conferência] Lendo {pdf_path.name} ({total_pags} página(s))...",
+                flush=True,
+            )
+            for i, page in enumerate(doc):
+                texto = page.get_text("text").strip()
+                contents.append(f"--- ORIGINAL PÁGINA {i + 1} ---")
+                if len(texto) > 50:
+                    contents.append(texto)
+                else:
+                    pix = page.get_pixmap(dpi=150)
+                    contents.append(
+                        types.Part.from_bytes(
+                            data=pix.tobytes("png"), mime_type="image/png"
+                        )
+                    )
+    except Exception as exc:
+        raise RuntimeError(f"Erro ao ler PDF original '{pdf_path.name}': {exc}") from exc
     return contents
 
 

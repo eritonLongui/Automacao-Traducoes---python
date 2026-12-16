@@ -16,6 +16,7 @@ import fitz
 from nomear_certidoes_ocr import fatiar_pdf_unico
 
 PASTAS_ORIGINAIS = {"originais", "traducao_analise_processual"}
+MAX_ARQUIVOS_POR_LOTE = 15
 
 
 def _normalizar_chave(texto: str) -> str:
@@ -60,23 +61,53 @@ def consolidar_e_nomear_originais(pasta_familia: Path) -> list[Path]:
     if not pdfs_originais:
         return []
 
-    tmp_pdf = pasta_familia / "_originais_consolidado_tmp.pdf"
-    doc_consolidado = fitz.open()
-    try:
-        for pdf in pdfs_originais:
+    pdfs_validos: list[Path] = []
+
+    for pdf in pdfs_originais:
+        try:
             with fitz.open(pdf) as src:
-                doc_consolidado.insert_pdf(src)
-        doc_consolidado.save(tmp_pdf)
-    finally:
-        doc_consolidado.close()
+                if src.is_encrypted and not src.authenticate(""):
+                    print(f"  [AVISO] PDF protegido por senha ignorado: {pdf.name}")
+                    continue
+                if len(src) == 0:
+                    print(f"  [AVISO] PDF vazio ignorado: {pdf.name}")
+                    continue
+        except Exception as exc:
+            print(f"  [AVISO] PDF inválido/corrompido ignorado ({pdf.name}): {exc}")
+            continue
+
+        pdfs_validos.append(pdf)
+
+    if not pdfs_validos:
+        return []
+
+    lotes_pdfs = [
+        pdfs_validos[i : i + MAX_ARQUIVOS_POR_LOTE]
+        for i in range(0, len(pdfs_validos), MAX_ARQUIVOS_POR_LOTE)
+    ]
 
     pdfs_antes = {p.resolve() for p in pasta_familia.glob("*.pdf")}
 
-    try:
-        fatiar_pdf_unico(tmp_pdf, destino_dir=pasta_familia)
-    finally:
-        if tmp_pdf.exists():
-            tmp_pdf.unlink()
+    for idx_lote, lote in enumerate(lotes_pdfs, start=1):
+        tmp_pdf = pasta_familia / f"_originais_consolidado_tmp_{idx_lote}.pdf"
+        doc_consolidado = fitz.open()
+        try:
+            for pdf in lote:
+                with fitz.open(pdf) as src:
+                    doc_consolidado.insert_pdf(src)
+            doc_consolidado.save(tmp_pdf)
+        finally:
+            doc_consolidado.close()
+
+        try:
+            if len(lotes_pdfs) > 1:
+                print(
+                    f"  [+] Processando lote {idx_lote}/{len(lotes_pdfs)} de originais ({len(lote)} arquivo(s))..."
+                )
+            fatiar_pdf_unico(tmp_pdf, destino_dir=pasta_familia)
+        finally:
+            if tmp_pdf.exists():
+                tmp_pdf.unlink()
 
     # Remove as subpastas originais após fatiamento bem-sucedido
     for sub in subpastas:
