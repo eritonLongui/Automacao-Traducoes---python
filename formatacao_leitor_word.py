@@ -128,6 +128,95 @@ def extrair_estado_formatacao_corpo(doc) -> List[Dict[str, Any]]:
     return estado
 
 
+def localizar_faixa_corpo_traducao_geral(doc) -> Dict[str, Any]:
+    """
+    Localiza o corpo da tradução para documentos sem MATRICOLA (ex.: PR e CNN):
+    - começa após o parágrafo que contém 'che traduco conforme e fedelmente in Lingua Italiana, come segue:'
+    - termina antes do parágrafo que contém 'Poiché non risulta nient'
+    """
+    total = doc.Paragraphs.Count
+    inicio_idx = None
+    fim_idx = None
+
+    for i in range(1, total + 1):
+        texto = texto_para_busca(doc.Paragraphs(i).Range.Text)
+
+        if inicio_idx is None and re.search(
+            r"che\s+traduco\s+conforme\s+e\s+fedelmente\s+in\s+lingua\s+italiana,\s*come\s+segue\s*:",
+            texto,
+            flags=re.IGNORECASE,
+        ):
+            inicio_idx = i
+            continue
+
+        if inicio_idx is not None and re.search(
+            r"poich[eé]\s+non\s+risulta\s+nient[\x27\u2019]?\s*altro\s+nel\s+documento\s+da\s+me\s+tradotto",
+            texto,
+            flags=re.IGNORECASE,
+        ):
+            fim_idx = i
+            break
+
+    if inicio_idx is None:
+        raise ValueError(
+            "Marcador de início ('che traduco conforme e fedelmente in Lingua Italiana, come segue:') não encontrado."
+        )
+    if fim_idx is None:
+        raise ValueError(
+            "Marcador de fim ('Poiché non risulta nient’altro nel documento da me tradotto...') não encontrado."
+        )
+
+    start_idx = inicio_idx + 1
+    while start_idx < fim_idx:
+        if texto_para_busca(doc.Paragraphs(start_idx).Range.Text):
+            break
+        start_idx += 1
+
+    end_idx = fim_idx - 1
+    while end_idx >= start_idx:
+        if texto_para_busca(doc.Paragraphs(end_idx).Range.Text):
+            break
+        end_idx -= 1
+
+    if start_idx > end_idx:
+        raise ValueError("Corpo do documento vazio entre os marcadores de início e fim.")
+
+    start_char = int(doc.Paragraphs(start_idx).Range.Start)
+    end_char = int(doc.Paragraphs(end_idx).Range.End)
+
+    return {
+        "start_paragraph_id": start_idx,
+        "end_paragraph_id": end_idx,
+        "paragraph_ids": list(range(start_idx, end_idx + 1)),
+        "start_char": start_char,
+        "end_char": end_char,
+    }
+
+
+def extrair_paragrafos_corpo_geral(doc) -> List[Dict[str, Any]]:
+    """
+    Extrai os parágrafos úteis entre os marcadores gerais (para PR e CNN).
+    """
+    faixa = localizar_faixa_corpo_traducao_geral(doc)
+    paragrafos = []
+
+    for i in faixa["paragraph_ids"]:
+        p = doc.Paragraphs(i)
+        texto = sanitize_word_text(p.Range.Text).strip()
+        if not texto:
+            continue
+        paragrafos.append(
+            {
+                "id": i,
+                "text": texto,
+                "start": int(p.Range.Start),
+                "end": int(p.Range.End),
+            }
+        )
+
+    return paragrafos
+
+
 def localizar_faixa_corpo(doc) -> Dict[str, Any]:
     """
     Localiza o corpo útil da certidão:

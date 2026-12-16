@@ -17,7 +17,7 @@ from formatacao_leitor_word import (
     abrir_documento,
     abrir_word,
     iter_docx_files,
-    localizar_faixa_corpo,
+    localizar_faixa_corpo_traducao_geral,
 )
 
 
@@ -50,7 +50,7 @@ def formatar_arquivo_cnn(word, arquivo: Path) -> bool:
     doc = None
     try:
         doc = abrir_documento(word, arquivo, read_only=False)
-        faixa = localizar_faixa_corpo(doc)
+        faixa = localizar_faixa_corpo_traducao_geral(doc)
         corpo_range = doc.Range(faixa["start_char"], faixa["end_char"])
 
         total_aplicado = 0
