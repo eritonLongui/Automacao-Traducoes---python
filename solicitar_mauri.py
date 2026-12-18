@@ -351,7 +351,7 @@ def register_in_maurizio_sheet(
         family_name,
         document_sequence_str,
         reg_date.strftime("%d/%m/%Y"),
-        str(quantity),
+        int(quantity),
     ]
 
     # Atualiza C{target_row}:F{target_row}
